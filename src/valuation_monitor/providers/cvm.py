@@ -20,6 +20,10 @@ Partial failure: each document is registered in the index as soon as its extract
 error for that document only (reported, tried again on the next run); an open-data file whose documents were not all saved is read
 again on the next run.
 
+Cloud data centres: the CVM open data refuses requests from Google Cloud (HTTP 403). With the repository mirror set (providers/mirror.py, only
+on the Cloud Run update job), a refusal makes the provider take the extracts, index.json and datasets.json the scheduled workflow saved from
+CVM instead: the same files, byte for byte, with the same index entries.
+
 Publication time: the delivery time in the document's form; delivered after the B3 close (as TOTVS always has), the figures count from
 the next trading day. Without it (never seen) the document is not saved.
 """
@@ -40,6 +44,7 @@ import pandas as pd
 from valuation_monitor import cvm_statements as cs
 from valuation_monitor.providers.base import Filing, Release, save_index
 from valuation_monitor.providers.http import HttpClient
+from valuation_monitor.providers.mirror import FilingsMirror, refused
 
 DATASETS = {
     "DFP": "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/",  # annual statements, one zip per year
@@ -134,9 +139,10 @@ def delivery_time(document: bytes, kind: str) -> pd.Timestamp:
 
 
 class CvmProvider:
-    def __init__(self, http: HttpClient | None, archive_dir: str | Path = "data/filings"):
+    def __init__(self, http: HttpClient | None, archive_dir: str | Path = "data/filings", mirror: FilingsMirror | None = None):
         self.http = http
         self.archive_dir = Path(archive_dir)
+        self.mirror = mirror  # where the saved documents are taken from when CVM refuses the request (see providers/mirror.py)
 
     def release_info(self, symbol: str) -> dict[str, Release]:
         """Every figure comes from the document whose delivery time is its publication time: always empty."""
@@ -155,9 +161,18 @@ class CvmProvider:
         try:
             self._fetch_new(symbol, since, folder, index, state, now or datetime.now())
         except Exception as e:
-            if not index:
+            if self.mirror is not None and refused(e):
+                print(f"{symbol}: CVM refused the request ({e}); taking the saved documents from the repository mirror", file=sys.stderr)
+                try:
+                    self._fetch_from_mirror(symbol, folder, index, state)
+                except Exception as m:
+                    if not index:
+                        raise RuntimeError(f"CVM refused the request ({e}) and the repository mirror cannot be read ({type(m).__name__}: {m})") from m
+                    print(f"{symbol}: cannot read the repository mirror ({type(m).__name__}: {m}); using the {len(index)} saved documents", file=sys.stderr)
+            elif not index:
                 raise
-            print(f"{symbol}: cannot reach the CVM open data ({e}); using the {len(index)} saved documents", file=sys.stderr)
+            else:
+                print(f"{symbol}: cannot reach the CVM open data ({e}); using the {len(index)} saved documents", file=sys.stderr)
 
         since_ts = pd.Timestamp(since)
         filings = []
@@ -195,6 +210,8 @@ class CvmProvider:
                 try:
                     documents = read_dataset(self.http.get_bytes(base + name, immutable=closed), kind, year, company)
                 except Exception as e:
+                    if self.mirror is not None and refused(e):
+                        raise
                     print(f"ERROR {symbol}: CVM open data {name} cannot be read ({type(e).__name__}: {e}); tried again on the next update", file=sys.stderr)
                     continue
                 complete = True
@@ -204,6 +221,8 @@ class CvmProvider:
                     try:
                         entry = self._save_document(symbol, folder, doc)
                     except Exception as e:
+                        if self.mirror is not None and refused(e):
+                            raise
                         print(
                             f"ERROR {symbol}: {doc['kind']} {doc['reference_date']} version {doc['version']} ({doc['link']}) cannot be read "
                             f"({type(e).__name__}: {e}); not saved, tried again on the next update",
@@ -218,6 +237,35 @@ class CvmProvider:
                 if complete:
                     state[name] = modified
                     save_index(folder / "datasets.json", dict(sorted(state.items())))
+
+    def _fetch_from_mirror(self, symbol: str, folder: Path, index: list[dict], state: dict[str, str]) -> None:
+        """Take the documents the scheduled workflow saved and this folder lacks from the repository mirror: the same extract files and index entries.
+        Each document is registered as soon as its file is written; one that cannot be fetched is an error for that document only (tried again on
+        the next update). The record of the open-data files read (datasets.json) is taken over once every document of the mirror is saved."""
+        mirrored = self.mirror.read_json(symbol, "index.json")
+        mirrored_state = self.mirror.read_json(symbol, "datasets.json")
+        known = {e["document_id"] for e in index}
+        complete = True
+        for entry in mirrored:
+            if entry["document_id"] in known:
+                continue
+            try:
+                self.mirror.copy(symbol, folder, entry["file"])
+            except Exception as e:
+                print(
+                    f"ERROR {symbol}: {entry['title']} ({entry['file']}) cannot be read from the repository mirror ({type(e).__name__}: {e}); "
+                    "not saved, tried again on the next update",
+                    file=sys.stderr,
+                )
+                complete = False
+                continue
+            index.append(entry)
+            known.add(entry["document_id"])
+            index.sort(key=lambda e: (e["published"], e["document_id"]))
+            save_index(folder / "index.json", index)  # saved as it grows, as from CVM
+        if complete:
+            state.update(mirrored_state)
+            save_index(folder / "datasets.json", dict(sorted(state.items())))
 
     def _save_document(self, symbol: str, folder: Path, doc: dict) -> dict:
         """Download the delivered document for its delivery time (and the figures of a replaced version), write the extract; return its index entry."""

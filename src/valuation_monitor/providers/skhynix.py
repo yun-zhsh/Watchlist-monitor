@@ -21,6 +21,10 @@ record keeps the time of the call, as is done for Samsung (see release_info). Th
   2. the list of earnings conference call times in CALL_TIMES_FILE, from a FactSet event calendar supplied by the maintainer (every quarter from the
      fourth of 2013; all at 9:00 except 4Q14, 15:30, and 3Q17, 13:00), used only when its date is the website's date;
   3. otherwise only the date is known, and the figures are taken as published after the 15:30 close: they count from the next trading day.
+
+Cloud data centres: the file server refuses requests from Google Cloud (HTTP 403), while the JSON API answers. With the repository mirror set
+(providers/mirror.py, only on the Cloud Run update job), a quarter whose file is refused is taken from what the scheduled workflow saved: the same
+excerpt, byte for byte, with the same index entry (if the workflow has not saved that quarter yet, it is an error for that quarter as before).
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ from pypdf import PdfReader, PdfWriter
 
 from valuation_monitor.providers.base import Filing, Release, save_index
 from valuation_monitor.providers.http import HttpClient
+from valuation_monitor.providers.mirror import FilingsMirror, refused
 from valuation_monitor.skhynix import deck_pages, page_texts, parse_deck_texts, parse_report_texts, statement_pages
 
 API = "https://homeapi.skhynix.com/board/list"
@@ -159,10 +164,14 @@ def title_of(year: int, quarter: int, kind: str) -> str:
 
 
 class SkHynixIrProvider:
-    def __init__(self, http: HttpClient | None, archive_dir: str | Path = "data/filings", call_times: Path = CALL_TIMES_FILE):
+    def __init__(
+        self, http: HttpClient | None, archive_dir: str | Path = "data/filings", call_times: Path = CALL_TIMES_FILE, mirror: FilingsMirror | None = None
+    ):
         self.http = http
         self.archive_dir = Path(archive_dir)
         self.call_times = call_times
+        self.mirror = mirror  # where the saved quarters are taken from when the IR website refuses the request (see providers/mirror.py)
+        self._mirrored: list[dict] | None = None  # the mirror's index, read once per update
 
     def _index(self, symbol: str) -> tuple[Path, list[dict]]:
         folder = self.archive_dir / symbol.upper()
@@ -185,12 +194,25 @@ class SkHynixIrProvider:
         """All saved quarters published after `since`, in ascending order of publication time (new ones are fetched first)."""
         folder, index = self._index(symbol)
         before = json.dumps(index, sort_keys=True)
+        self._mirrored = None
+        failed: list[str] = []
         try:
-            self._fetch_new(symbol, since, folder, index)
+            self._fetch_new(symbol, since, folder, index, failed)
         except Exception as e:
-            if not index:
+            if self.mirror is not None and refused(e):
+                print(f"{symbol}: the SK Hynix IR website refused the request ({e}); taking the saved quarters from the repository mirror", file=sys.stderr)
+                try:
+                    self._sync_from_mirror(symbol, folder, index, pd.Timestamp(since))
+                except Exception as m:
+                    if not index:
+                        raise RuntimeError(f"the SK Hynix IR website refused the request ({e}) and the repository mirror cannot be read ({type(m).__name__}: {m})") from m
+                    print(f"{symbol}: cannot read the repository mirror ({type(m).__name__}: {m}); using the {len(index)} saved quarters", file=sys.stderr)
+            elif not index:
                 raise
-            print(f"{symbol}: cannot reach the SK Hynix IR website ({e}); using the {len(index)} saved quarters", file=sys.stderr)
+            else:
+                print(f"{symbol}: cannot reach the SK Hynix IR website ({e}); using the {len(index)} saved quarters", file=sys.stderr)
+        if not index and failed:
+            raise RuntimeError(f"no SK Hynix filing is available: none is saved, and {len(failed)} quarters could not be downloaded or read (see the ERROR lines above)")
         if json.dumps(index, sort_keys=True) != before:  # what was fetched is recorded even when the website failed after it
             index.sort(key=lambda e: e["published"])
             save_index(folder / "index.json", index)
@@ -213,10 +235,11 @@ class SkHynixIrProvider:
             )
         return filings
 
-    def _fetch_new(self, symbol: str, since: datetime, folder: Path, index: list[dict]) -> None:
+    def _fetch_new(self, symbol: str, since: datetime, folder: Path, index: list[dict], failed: list[str] | None = None) -> None:
         """Fetch the quarters not saved yet (and a report that replaces a provisional presentation), appending each to `index` as soon as its excerpt is
         written. A document that cannot be downloaded or read is an error for that quarter only: it is reported and tried again on the next update, and
-        the other quarters are still fetched. Raises only when the boards of the IR website cannot be read."""
+        the other quarters are still fetched; with the repository mirror, a quarter whose file the website refuses is taken from the mirror. The quarters
+        that could not be saved are added to `failed`. Raises only when the boards of the IR website cannot be read."""
         calls = parse_calls(board(self.http, EARNINGS_BOARD))
         reports = parse_reports(board(self.http, REPORTS_BOARD))
         listed = read_call_times(self.call_times)
@@ -237,15 +260,73 @@ class SkHynixIrProvider:
             try:
                 new = self._fetch_quarter(symbol, folder, entry, reports.get((year, quarter)), old)
             except Exception as e:
-                print(f"ERROR {symbol}: {period} cannot be read ({type(e).__name__}: {e}); not saved, tried again on the next update", file=sys.stderr)
-                continue
+                if self.mirror is not None and refused(e):
+                    try:
+                        new = self._quarter_from_mirror(symbol, folder, year, quarter, old, e)
+                    except Exception as m:
+                        print(
+                            f"ERROR {symbol}: {period} cannot be read ({type(e).__name__}: {e}) nor taken from the repository mirror ({type(m).__name__}: {m}); "
+                            "not saved, tried again on the next update",
+                            file=sys.stderr,
+                        )
+                        if failed is not None:
+                            failed.append(period)
+                        continue
+                else:
+                    print(f"ERROR {symbol}: {period} cannot be read ({type(e).__name__}: {e}); not saved, tried again on the next update", file=sys.stderr)
+                    if failed is not None:
+                        failed.append(period)
+                    continue
             if new is None:
                 continue
             if old is not None:  # the report replaces the provisional presentation
                 index.remove(old)
-                (folder / old["file"]).unlink(missing_ok=True)
+                if old["file"] != new["file"]:  # (a quarter from the mirror may keep the file name)
+                    (folder / old["file"]).unlink(missing_ok=True)
             index.append(new)
             saved[(year, quarter)] = new
+
+    def _mirror_index(self, symbol: str) -> list[dict]:
+        if self._mirrored is None:
+            self._mirrored = self.mirror.read_json(symbol, "index.json")
+        return self._mirrored
+
+    def _take(self, symbol: str, folder: Path, mirrored: dict, old: dict | None) -> dict | None:
+        """Save the mirror's record of a quarter (its file and index entry, unchanged); None when it is what is saved already."""
+        if old is not None and old == mirrored:
+            return None
+        self.mirror.copy(symbol, folder, mirrored["file"])
+        return dict(mirrored)
+
+    def _quarter_from_mirror(self, symbol: str, folder: Path, year: int, quarter: int, old: dict | None, error: Exception) -> dict | None:
+        """The quarter the website refused to deliver, from the repository mirror (raises when the mirror has not saved it yet)."""
+        mirrored = next((e for e in self._mirror_index(symbol) if (e["year"], e["quarter"]) == (year, quarter)), None)
+        if mirrored is None:
+            raise LookupError(f"the repository mirror has not saved {year}Q{quarter} yet")
+        print(f"{symbol}: {year}Q{quarter} refused by the IR website ({error}); taking the saved {mirrored['kind']} from the repository mirror", file=sys.stderr)
+        return self._take(symbol, folder, mirrored, old)
+
+    def _sync_from_mirror(self, symbol: str, folder: Path, index: list[dict], since: pd.Timestamp) -> None:
+        """Every quarter of the mirror published since `since` that is not saved here (or saved only as provisional data the mirror has replaced)."""
+        saved = {(e["year"], e["quarter"]): e for e in index}
+        for mirrored in self._mirror_index(symbol):
+            key = (mirrored["year"], mirrored["quarter"])
+            old = saved.get(key)
+            if pd.Timestamp(mirrored["published"]) < since or (old is not None and not old.get("provisional")):
+                continue
+            try:
+                new = self._take(symbol, folder, mirrored, old)
+            except Exception as e:
+                print(f"ERROR {symbol}: {key[0]}Q{key[1]} cannot be read from the repository mirror ({type(e).__name__}: {e}); not saved, tried again on the next update", file=sys.stderr)
+                continue
+            if new is None:
+                continue
+            if old is not None:
+                index.remove(old)
+                if old["file"] != new["file"]:
+                    (folder / old["file"]).unlink(missing_ok=True)
+            index.append(new)
+            saved[key] = new
 
     def _fetch_quarter(self, symbol: str, folder: Path, entry: dict, report: str | None, old: dict | None) -> dict | None:
         """Download the documents of one quarter and save the excerpt; returns its index entry, or None when nothing new is saved."""

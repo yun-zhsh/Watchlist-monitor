@@ -151,7 +151,7 @@ gcloud run jobs deploy valuation-update \
   --service-account=$SA \
   --command=valuation-monitor-update \
   --set-secrets=SEC_USER_AGENT=sec-user-agent:latest \
-  --set-env-vars=VALUATION_DB_URI=gs://$BUCKET/valuation.db \
+  --set-env-vars=VALUATION_DB_URI=gs://$BUCKET/valuation.db,VALUATION_FILINGS_MIRROR=https://raw.githubusercontent.com/yun-zhsh/Watchlist-monitor/main/data/filings \
   --add-volume=name=data,type=cloud-storage,bucket=$BUCKET \
   --add-volume-mount=volume=data,mount-path=/data \
   --task-timeout=30m --max-retries=1
@@ -174,6 +174,16 @@ The first lines must be `Data directory: /data` and `Database: gs://.../valuatio
 then `Database uploaded` (or `Database unchanged` when nothing new came in). If you see
 dozens of "new results release" lines instead, the job is not using the saved data. If one stock fails, the message says why
 (a network problem, a changed filing layout, ...). A normal run takes about a minute.
+
+`VALUATION_FILINGS_MIRROR` is the **repository mirror**, set on the update job only. Some official sources refuse requests from
+Google Cloud with HTTP 403 Forbidden although they answer GitHub: the CVM open data (TOTVS, `TOTS3.SA`) and the file server of the
+SK Hynix IR website (`000660.KS`; its JSON API still answers). When such a source refuses, the job takes the same files from
+`data/filings/<symbol>/` on the repository's `main` branch, where the scheduled GitHub workflow committed them after downloading them
+from the official source: the same files, byte for byte, with the same publication times and notes in the index, at most a few hours
+later than on GitHub. The log then says `taken from the repository mirror`. Only a 403 from the official source starts this; any other
+error is handled as without the mirror. The repository is public, so no token is needed. The GitHub workflow never uses the mirror (it
+is its source; the setting is ignored on GitHub Actions), and without the setting nothing changes. `scripts/deploy-cloud.sh` sets it;
+`FILINGS_MIRROR` in the environment of the script overrides the URL (for a fork).
 
 ## 6. Deploy the web page, visible only to you
 
@@ -357,5 +367,8 @@ If the job and page were deployed before the database existed, they keep running
   and a manual run); the one that finished first kept its data. Run the job again.
 - **The page keeps an old version of the data:** it downloads a newer database at most every 10 minutes; check that the job
   uploaded one (`gcloud storage ls -l gs://$BUCKET/valuation.db`).
+- **`WARN TOTS3.SA filings: nothing is saved` or `WARN 000660.KS filings: nothing is saved`, with 403 errors in the log:** the job
+  lacks the repository mirror (`VALUATION_FILINGS_MIRROR`, set by `scripts/deploy-cloud.sh job` or `all`; see step 5). Check it with
+  `gcloud run jobs describe valuation-update --region=$REGION --format='value(spec.template.spec.template.spec.containers[0].env)'`.
 - **SEC messages about `SEC_USER_AGENT`:** the secret in step 3 is missing or the service account cannot read it.
 - **Remove everything:** `gcloud projects delete $PROJECT_ID` removes the project and all its resources.

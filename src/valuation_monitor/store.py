@@ -293,6 +293,8 @@ class EarningsStore:
                 if not f.provisional:
                     raise
                 print(f"{symbol}: cannot parse the provisional data {f.url} ({e}); waiting for the official report", file=sys.stderr)
+        if not parsed:  # (otherwise the history fails on the EPS currency of no filing)
+            raise ValueError(f"No filing is available for {symbol}: none is saved and none could be downloaded or read (see the ERROR lines above)")
         history = build_history(adjust_for_splits(parsed, splits), splits, non_gaap_changes, fiscal_year_end)
         history.provisional_note = PROVISIONAL_FORMAT_NOTES.get(fmt, "")
 

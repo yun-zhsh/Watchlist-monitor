@@ -990,6 +990,31 @@ def build_history(
     pending_corrections = list(corrections)
     processed: list[pd.Period] = []  # the periods of the filings recorded so far
 
+    def record_comparison_columns(c: Announcement) -> None:
+        """The other columns of a report that is a correction of a provisional record (the same period last year, the previous quarter), recorded
+        as those of a filing of its own are: the value of a period not known yet (from the report's own time), else one more observation of the
+        known value (a cross-check: a restatement is listed). A corrected reissue repeats its original's columns, so they are not recorded again."""
+        for series, vals in c.values.items():
+            if series in BALANCES:
+                for period, value in list(zip([c.period, pd.Period(year=c.period.year - 1, quarter=4, freq="Q")], vals))[1:]:
+                    record(series, period, value, c, derived=False)
+            elif series in SHARE_COUNTS:
+                for period, value in list(zip([c.period, c.period - 4, c.period - 1], vals))[1:]:
+                    if c.shares_basis == YEAR_TO_DATE and shares_basis.get(period, YEAR_TO_DATE) != YEAR_TO_DATE:
+                        continue
+                    record(series, period, value, c, derived=False)
+                    shares_basis.setdefault(period, c.shares_basis)
+            elif c.is_quarterly_table:
+                for period, value in list(zip([c.period, c.period - 4, c.period - 1], vals))[1:]:
+                    record(series, period, value, c, derived=False)
+            else:
+                touched = list(zip([c.period, c.period - 4], vals))[1:]
+                for period, value in touched:
+                    ytd[series].setdefault(period, value)
+                if series in FLOWS:
+                    _derive_from_ytd(series, quarters[series], ytd[series], c, record, step, fiscal_year_end)
+                    _cross_check_ytd(quarters[series], touched, c, step, fiscal_year_end)
+
     def correction_note(c: Announcement, old: QuarterValue | None, original: Announcement) -> str:
         """What a replaced value says: corrected by a reissue, or the exact figure of a report after a provisional filing (per kind)."""
         first = f"; first published as {num(old.value)}" if old else ""
@@ -1031,6 +1056,8 @@ def build_history(
                 q.observations.append(Observation(value, c.url, derived))
                 quarters[series][c.period] = q
                 changed = True
+            if original.provisional:  # the exact figures after a provisional record (see early_and_exact): its other columns as the report's own
+                record_comparison_columns(c)
             if not changed or not rows_of or not 0 <= (rows_of[-1].period - c.period).n < 4:
                 continue
             latest = rows_of[-1]

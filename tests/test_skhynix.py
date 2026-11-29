@@ -611,3 +611,21 @@ def test_a_report_published_after_a_later_quarter_of_its_year_is_refused():
     ]
     with pytest.raises(ValueError, match="a correction published after a later quarter of the same fiscal year is not supported"):
         build_history(parsed, preliminary_kind=PRELIMINARY_KINDS["skhynix_statements"])
+
+
+def test_the_report_after_its_presentation_still_cross_checks_the_prior_year():
+    """The report counts from its own time as a correction of the presentation, and its prior-year column is still compared with the figure published a
+    year earlier (SK Hynix's restatements: 2020Q1 profit 648,154 first published, 632,890 restated), as for a filing of its own."""
+    from valuation_monitor.filings import build_history
+
+    def pair(period, call, filed, profit, prior):
+        own = {"revenue": [100.0], "profit": [profit], "eps": [profit / 0.7]}
+        exact = {"revenue": [100.0, 90.0], "profit": [profit, prior], "eps": [profit / 0.7, prior / 0.7], "equity": [900.0, 800.0]}
+        return [hynix(period, call, True, own, provisional=True), hynix(period, filed, True, exact, correction=True)]
+
+    parsed = [*pair("2020Q1", "2020-04-23 09:00", "2020-05-15 17:05", 648.154, 1.0), *pair("2021Q1", "2021-04-28 09:00", "2021-05-17 14:48", 700.0, 632.890)]
+    history = build_history(parsed, preliminary_kind=PRELIMINARY_KINDS["skhynix_statements"])
+    q = history.quarters["profit"][pd.Period("2020Q1", freq="Q")]
+    assert [o.value for o in q.observations] == [648.154, 632.890]  # the presentation (the report repeats it: no new value), the next year's report
+    assert any(d.startswith("Net profit attributable to owners 2020Q1 differs between filings") for d in history.discrepancies())
+    assert pd.Period("2019Q1", freq="Q") in history.quarters["revenue"]  # a period known only from a report's prior-year column

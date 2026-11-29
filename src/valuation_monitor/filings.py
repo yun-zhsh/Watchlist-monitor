@@ -120,7 +120,7 @@ SERIES_LABELS = {
     "equity": "Equity attributable to owners",
     "wa_shares": "Weighted average shares",
 }
-PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 4, "cn_report": 8, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 1, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 1, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
+PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 4, "cn_report": 8, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 1, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
 SUPPLEMENT_FORMAT = "adjusted_eps_release"  # the layout of a supplementary document (XP's press release, see release_eps.py); its parse results carry their own version
 SUPPLEMENT_PARSER_VERSION = 1  # add 1 when the rules of release_eps.py change (or those of tsmc_release.parse_slides, which reads TSMC's supplementary slides); and of infosys.parse_statements (Infosys's IFRS statements)
 SUPPLEMENT_SERIES = ("non_ifrs_eps", "equity")  # what a supplementary document may add: XP's press release its Non-GAAP EPS, TSMC's slides (until 2019) the equity
@@ -464,12 +464,12 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
         basis = "" if parsed.quarterly else "full year" if parsed.period.quarter == 4 else YEAR_TO_DATE  # Sea's second- and third-quarter releases: six and nine months
         announcement = Announcement(
             parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
-            filing.provisional, basis, series_notes=dict(parsed.notes or {}),
+            filing.provisional, basis, note=filing.note, series_notes=dict(parsed.notes or {}),
         )
         if fmt == "tsmc_release":  # TSMC discloses diluted EPS only, with the diluted weighted average shares
             announcement.shares_label = DILUTED_SHARES_LABEL
         if fmt == "infosys_ifrs" and "wa_shares" not in parsed.values:  # the press release has no share count (since July 2020, and three before)
-            announcement.note = INFOSYS_IMPLIED_SHARES_NOTE
+            announcement.note = "; ".join(x for x in (filing.note, INFOSYS_IMPLIED_SHARES_NOTE) if x)
         return announcement
     period = parse_period(filing.title)
     currency, values, *notes = FORMATS[fmt](Pages(filing.content))  # (currency, values) or, for travelsky_statements, (currency, values, series notes)
@@ -487,7 +487,7 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
         # only two numbers means Q1 (three months) or the full year (the Q4 filing does not list Q4 shares separately)
         basis = "full year" if period.quarter == 4 and (len(shares) == 2 or fmt == "statements") else ""
         values["wa_shares"] = shares[:2]
-    return Announcement(period, filing.published, filing.url, currency, quarterly, values, market.key, False, basis, series_notes=dict(notes[0]) if notes else {})
+    return Announcement(period, filing.published, filing.url, currency, quarterly, values, market.key, False, basis, note=filing.note, series_notes=dict(notes[0]) if notes else {})
 
 
 PERIOD_END_SHARES = "period-end total shares"

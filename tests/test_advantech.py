@@ -13,8 +13,9 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, StreamObject
 
 from valuation_monitor.config import DEFAULT_MAX_PRICE_AGE_DAYS, parse_config
+from valuation_monitor.filings import PARSER_VERSIONS, announcements_from_frame, announcements_to_frame, parse_announcement
 from valuation_monitor.market_calendar import get_market
-from valuation_monitor.providers.advantech import AdvantechIrProvider, discover
+from valuation_monitor.providers.advantech import ANNUAL_REPORT_NOTE, PUBLISHED_NOTE, AdvantechIrProvider, discover
 from valuation_monitor.tifrs import MisprintedAmount, amounts_after, approval, page_texts, parse_tifrs, statement_pages, INCOME_HEADING
 
 FOLDER = Path(__file__).parent.parent / "data" / "filings" / "2395.TW"
@@ -463,3 +464,21 @@ def test_reports_fetched_before_the_website_fails_are_recorded(tmp_path):
     http = FailsAfterTheFirstReport({q1: report_pdf(2017, 1, "April 28, 2017"), q2: b""})
     assert [f.url for f in AdvantechIrProvider(http, tmp_path).results_announcements("2395.TW", datetime(2015, 1, 1))] == [q1]
     assert len(json.loads((tmp_path / "2395.TW" / "index.json").read_text(encoding="utf-8"))) == 1
+
+
+@saved
+def test_the_publication_note_of_every_saved_report_is_kept_by_the_parse_result():
+    """The provider's note on the publication time reaches the Announcement, and survives the saved parse results (the database rows)."""
+
+    class Offline:
+        def get_bytes(self, url, **kwargs):
+            raise OSError("offline")
+
+    found = AdvantechIrProvider(Offline(), FOLDER.parent).results_announcements("2395.TW", datetime(2015, 1, 1))
+    assert len(found) == len(index())
+    parsed_filings = [parse_announcement(f, "tifrs_statements", get_market("TW")) for f in found]
+    for f, a in zip(found, parsed_filings):
+        assert a.note == f.note and a.note.startswith(PUBLISHED_NOTE), f.url
+    assert sum(ANNUAL_REPORT_NOTE in a.note for a in parsed_filings) == sum(e["kind"] == "annual_report" for e in index()) > 0
+    frame = announcements_to_frame(parsed_filings, PARSER_VERSIONS["tifrs_statements"])
+    assert [a.note for a in announcements_from_frame(frame, get_market("TW"))] == [a.note for a in parsed_filings]

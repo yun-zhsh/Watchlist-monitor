@@ -155,3 +155,51 @@ def test_a_stale_saved_cache_is_recomputed_in_memory_and_never_written(tmp_path,
     failed = {s["symbol"]: s["error"] for s in service.list_stocks()["stocks"] if "error" in s and s["symbol"] in saved_symbols(service)}
     assert not failed, failed
     assert hashlib.sha256(copy.read_bytes()).hexdigest() == before
+
+
+def test_advantech_publication_note_reaches_the_page_the_downloads_and_the_mcp_server(tmp_path, read_only_data):
+    """Advantech's statements give only the board approval day; the note saying it is taken as after the close is shown wherever the
+    publication time is: in the MCP server at once (the read-only service re-parses a layout whose saved parse results are older), and on the
+    page and in the downloads once an update has saved the parse results (a normal run on a copy of the committed database)."""
+    import dataclasses
+    import io
+    import zipfile
+
+    from valuation_monitor.config import load_config
+    from valuation_monitor.mcp_server import ValuationService
+    from valuation_monitor.providers.advantech import PUBLISHED_NOTE
+    from valuation_monitor.service import Monitor
+    from valuation_monitor.web import create_app
+
+    symbol = "2395.TW"
+    config = load_config(str(ROOT / "config.yaml"))
+    config = dataclasses.replace(config, stocks=[s for s in config.stocks if s.symbol == symbol])
+    if symbol not in set(open_service(str(ROOT / "config.yaml"), str(ROOT / "data")).monitor.db.symbols("prices_final")):
+        pytest.skip("no saved Advantech data")
+
+    def mcp_shows_the_note(service: ValuationService) -> None:
+        for metric, as_of in (("pe", None), ("ps", None), ("pb", None), ("pe", "2021-03-31")):
+            lines = service.valuation(symbol, metric, as_of=as_of)["calculation"]["per_share_value"]
+            assert any(line.startswith(PUBLISHED_NOTE) for line in lines), (metric, as_of, lines)
+
+    mcp_shows_the_note(open_service(str(ROOT / "config.yaml"), str(ROOT / "data")))  # the committed database, as Cloud Run serves it
+
+    copy = tmp_path / "valuation.db"
+    copy.write_bytes((ROOT / "data" / "valuation.db").read_bytes())
+    monitor = Monitor(config, ROOT / "data", tmp_path / "cache", offline=True, db_path=copy)
+    [report] = monitor.analyze_all()  # the update saves the parse results, the per-period and the per-share tables
+    assert report.error is None, report.error
+    rows = monitor.earnings.ttm(symbol)
+    assert len(rows) >= 40 and rows["published_note"].str.startswith(PUBLISHED_NOTE).all()
+
+    app = create_app(monitor, cached_load_offline=True)
+    app.testing = True
+    client = app.test_client()
+    assert PUBLISHED_NOTE in client.get(f"/stock/{symbol}/").get_data(as_text=True)
+    ttm = client.get(f"/stock/{symbol}/download/ttm.csv").get_data(as_text=True)
+    assert "Publication time note" in ttm.splitlines()[0] and ttm.count(PUBLISHED_NOTE) == len(rows)
+    with zipfile.ZipFile(io.BytesIO(client.get(f"/stock/{symbol}/download/raw.zip").data)) as z:
+        assert any(PUBLISHED_NOTE in z.read(n).decode("utf-8-sig") for n in z.namelist())
+
+    reopened = open_service(str(ROOT / "config.yaml"), str(ROOT / "data"), db_path=str(copy))  # the MCP server on the database the update wrote
+    mcp_shows_the_note(reopened)

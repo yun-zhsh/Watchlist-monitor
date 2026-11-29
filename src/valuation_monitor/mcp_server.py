@@ -183,7 +183,7 @@ class ValuationService:
     def _as_public(releases: dict[str, Release], url: str | None, cutoff: pd.Timestamp) -> tuple[str | None, Release | None]:
         """The link to show for a filing on the cutoff day, and the Release if that day is before the filing's document was public.
 
-        A record keeps the time its figures first became public; when a later document (the annual report after the express report) supplied the
+        A record keeps the time its figures first became public; when a later document (Samsung's English statements after the earnings call) supplied the
         exact figures, the link to that document would point to a file that did not exist yet. Then the link shown is the one that was public.
         """
         release = releases.get(url) if url else None
@@ -302,7 +302,7 @@ class ValuationService:
         market = get_market(stock.market)
         record_url = self._filing_url(earnings, rec)
         shown_url, early = self._as_public(loaded.releases, record_url, cutoff)
-        components = self._components(earnings, rec, m.column, cutoff, loaded.releases)
+        components = self._components(earnings, rec, m.column, cutoff, loaded.releases, pd.Timestamp(fundamentals["available_date"]))
         for release in {id(r): r for r in [early, *self._early_releases(components, loaded.releases, cutoff)] if r is not None}.values():
             warnings.append(release_warning(release, cutoff))
 
@@ -452,10 +452,11 @@ class ValuationService:
         return [r for c in components if c["document_public_on_as_of"] is False and (r := releases.get(c.get("figures_document_url"))) is not None]
 
     @staticmethod
-    def _components(earnings, rec: dict, column: str, cutoff: pd.Timestamp, releases: dict[str, Release]) -> list[dict]:
+    def _components(earnings, rec: dict, column: str, cutoff: pd.Timestamp, releases: dict[str, Release], row_day: pd.Timestamp) -> list[dict]:
         """For each value that went into the per-share figure: its period, value, when it was first published and in which filing.
 
-        Later filings repeat earlier figures; only those already in effect on the cutoff day count as confirmations.
+        Later filings repeat earlier figures; only those already in effect on the cutoff day count as confirmations. A value that a correction
+        replaced later (an express report's, before its report) is cited as it was on the record's day (row_day), not as the correction gives it.
         """
         known = {a.url for a in earnings.announcements if a.available <= cutoff}
         out = []
@@ -465,6 +466,7 @@ class ValuationService:
             quarter = next((q for p, q in earnings.quarters[series].items() if label_of(p) == label), None)
             if quarter is None:
                 return
+            quarter = quarter.in_use(row_day)
             url = quarter.observations[0].url
             shown_url, early = ValuationService._as_public(releases, url, cutoff)
             out.append(

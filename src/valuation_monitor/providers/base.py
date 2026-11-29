@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import pandas as pd
@@ -17,9 +17,25 @@ class Filing:
     content: bytes  # the filing itself: PDF for HKEX, HTML for the SEC
     attachments: dict[str, bytes] = field(default_factory=dict)  # other files of the same filing (e.g. Samsung's balance sheet)
     provisional: bool = False  # preliminary data (e.g. Samsung earnings call presentation), replaced when the official report is out
-    note: str = ""  # explanation of the publication time etc. (e.g. the annual report keeps the express report's publication time)
+    note: str = ""  # explanation of the publication time etc. (e.g. what an annual report replaces, see early_and_exact)
     supplement: bool = False  # a supplementary document of results parsed from other filings (XP's press release): only its Non-GAAP EPS is read
-    correction: bool = False  # a corrected reissue of an earlier filing of the same period (a Japanese Kessan Tanshin): used from its own publication on
+    correction: bool = False  # a later filing of the same period whose figures replace the earlier one's from its own publication on: a corrected reissue (a Japanese Kessan Tanshin), or the exact figures after a provisional filing (see early_and_exact)
+
+
+def early_and_exact(early: Filing, exact: Filing, early_kind: str) -> list[Filing]:
+    """The records of an early, provisional filing (an express report) and the later document with the exact figures of the same period.
+
+    Strict point in time, the only rule built: the early filing is a provisional record from its own publication time, and the exact
+    document a correction from its own time on (see filings.build_history: each figure it changes notes "first published as X (<early_kind>)").
+    An early filing published no earlier than the exact document adds nothing: only the exact document is kept.
+
+    This is the one place that pairs the two. A planned setting could instead give the exact figures the early time (one record, as
+    before); it would be decided here, and the saved parse results would then have to be keyed by it as well.
+    """
+    if early.published >= exact.published:
+        return [exact]
+    note = f"exact figures from the {exact.title} published {exact.published:%Y-%m-%d %H:%M}; until then those of the {early_kind} published {early.published:%Y-%m-%d %H:%M}"
+    return [replace(early, provisional=True), replace(exact, correction=True, note="; ".join(x for x in (exact.note, note) if x))]
 
 
 @dataclass(frozen=True)

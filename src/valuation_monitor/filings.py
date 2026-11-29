@@ -120,7 +120,7 @@ SERIES_LABELS = {
     "equity": "Equity attributable to owners",
     "wa_shares": "Weighted average shares",
 }
-PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 4, "cn_report": 8, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 1, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
+PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 4, "cn_report": 9, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 1, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
 SUPPLEMENT_FORMAT = "adjusted_eps_release"  # the layout of a supplementary document (XP's press release, see release_eps.py); its parse results carry their own version
 SUPPLEMENT_PARSER_VERSION = 1  # add 1 when the rules of release_eps.py change (or those of tsmc_release.parse_slides, which reads TSMC's supplementary slides); and of infosys.parse_statements (Infosys's IFRS statements)
 SUPPLEMENT_SERIES = ("non_ifrs_eps", "equity")  # what a supplementary document may add: XP's press release its Non-GAAP EPS, TSMC's slides (until 2019) the equity
@@ -155,9 +155,10 @@ TTM_COLUMNS = [
 
 PROVISIONAL_NOTES = {
     "KR": "comes from the earnings call presentation (before the external review; revenue and net profit are only precise to KRW 0.1 trillion and equity is an estimate); it is replaced automatically when the English financial statements are out",
-    "CN": "comes from the express report (not audited by the accounting firm, so it may differ slightly from the final annual report numbers); it is replaced automatically when the annual report is out",
+    "CN": "comes from the express report (not audited by the accounting firm, so it may differ slightly from the final report numbers); it is replaced automatically when the report is out",
     "*": "is preliminary and is replaced automatically when the official report is out",
 }
+PRELIMINARY_KINDS = {"cn_report": "express report"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
 PROVISIONAL_FORMAT_NOTES = {  # a layout whose preliminary data differs from that of the other stocks of its market; used instead of PROVISIONAL_NOTES
     "skhynix_statements": "comes from the earnings presentation (before the auditors' review; revenue, net profit and equity in KRW billions, net profit and equity including non-controlling interests); it is replaced automatically when the English report is on the IR website",
 }
@@ -208,6 +209,14 @@ class QuarterValue:
     observations: list[Observation] = field(default_factory=list)
     factor: float = 1.0  # what the filing's figure was divided by for splits (per-share data), to show the original figure
     note: str = ""  # the note of the filing that first published this value (Announcement.series_notes), shown with the TTM formulas
+    replaced: QuarterValue | None = None  # the value a correction replaced (in use until this one is available), for asking what was in use on an earlier day
+
+    def in_use(self, day: pd.Timestamp) -> QuarterValue:
+        """The value in use on this day: this one, or the one it replaced if this one was not available yet."""
+        q = self
+        while q.replaced is not None and q.available > day:
+            q = q.replaced
+        return q
 
     @property
     def max_deviation(self) -> float:
@@ -415,7 +424,7 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
         parsed = parse_cn_express(filing.title, filing.content) if "express" in filing.title else parse_cn_report(filing.title, filing.content)
         return Announcement(
             parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
-            filing.provisional, "", PERIOD_END_SHARES, filing.note,
+            filing.provisional, "", PERIOD_END_SHARES, filing.note, correction=filing.correction,
         )
     if fmt == "jp_tanshin":  # Japan: Kessan Tanshin (year to date after the first quarter), or a correction of one
         parsed = parse_jp_tanshin(filing.title, filing.content)
@@ -731,8 +740,9 @@ class EarningsHistory:
                         f"{SERIES_LABELS[series]} {self.label(p)} differs between filings (probably a restatement) [{vals}]; "
                         f"using the first published value {fmt.format(q.value)}"
                     )
+        corrected = {a.period for a in self.announcements if a.correction}
         for a in self.announcements:
-            if a.provisional:
+            if a.provisional and a.period not in corrected:  # a provisional filing whose report is out is not preliminary any more
                 out.append(f"The {self.label(a.period)} data {self.provisional_note or PROVISIONAL_NOTES.get(a.market, PROVISIONAL_NOTES['*'])}")
         for change in self.non_gaap_changes:
             after = self.ttm[pd.to_datetime(self.ttm["published"]) >= change]
@@ -832,7 +842,8 @@ def infer_periods_per_year(periods: list[pd.Period]) -> int:
 
 
 def build_history(
-    parsed: list[Announcement], splits: pd.Series | None = None, non_gaap_changes: tuple[str | pd.Timestamp, ...] = (), fiscal_year_end: int = 12
+    parsed: list[Announcement], splits: pd.Series | None = None, non_gaap_changes: tuple[str | pd.Timestamp, ...] = (), fiscal_year_end: int = 12,
+    preliminary_kind: str = "",
 ) -> EarningsHistory:
     """Arrange the parsed filings into per-period values and the data available after each filing.
 
@@ -856,12 +867,18 @@ def build_history(
     figures are used until the correction is available; from then on its figures replace them (a year-to-date figure: the single period derived
     from it), each replaced value noting the correction, and a row of its own repeats the latest row with them, from the day the correction can
     be used. A correction that changes no figure adds nothing. Without corrections the result is exactly what it was before they existed.
+    The exact figures of a report after a provisional filing of its period (an A-share report after its express report, see
+    providers.base.early_and_exact) are such a correction: each changed value notes "first published as X (<preliminary_kind>)".
+
+    A supplement or a correction available on the same day as the latest row completes that row instead of adding one: only one row per day
+    can be used, and it has everything public by that day's close.
 
     fiscal_year_end is the month the company's fiscal year ends: year-to-date figures run from the start of the fiscal year (see fiscal_quarter).
     """
     supplements = sorted((a for a in parsed if a.supplement), key=lambda x: (x.available, x.published))
     corrections = sorted((a for a in parsed if a.correction and not a.supplement), key=lambda x: (x.available, x.published))
     parsed = [a for a in parsed if not a.supplement and not a.correction]
+    replaced = {c.period for c in corrections}  # periods whose filing a correction replaces
     announcements: dict[pd.Period, Announcement] = {}
     for a in sorted(parsed, key=lambda x: x.available):
         announcements.setdefault(a.period, a)  # for duplicate filings of the same reporting period only the earliest is taken
@@ -882,6 +899,8 @@ def build_history(
     first_definition: dict[pd.Period, int] = {}
 
     def record(series: str, period: pd.Period, value: float, a: Announcement, derived: bool) -> None:
+        if a.provisional and a.period in replaced and period != a.period and period in quarters[series]:
+            return  # a replaced provisional filing (an express report) does not confirm earlier periods: its definitions may differ (Glodon's revenue)
         factor = (a.per_share_factors[1] if period == a.period - 4 else a.per_share_factors[0]) if series in PER_SHARE else 1.0
         if series == "non_ifrs_eps" and changes:
             if derived:
@@ -970,6 +989,13 @@ def build_history(
     pending_corrections = list(corrections)
     processed: list[pd.Period] = []  # the periods of the filings recorded so far
 
+    def correction_note(c: Announcement, old: QuarterValue | None, original: Announcement) -> str:
+        """What a replaced value says: corrected by a reissue, or the exact figure of a report after a provisional filing (per kind)."""
+        first = f"; first published as {num(old.value)}" if old else ""
+        if original.provisional and preliminary_kind:
+            return f"from the report published {c.published:%Y-%m-%d %H:%M}" + (f"{first} ({preliminary_kind})" if old else "")
+        return f"corrected by the filing published {c.published:%Y-%m-%d %H:%M}" + first
+
     def apply_corrections(until: pd.Timestamp | None) -> None:
         """Replace the figures of the corrections available before `until` (all when None); add a row with them."""
         while pending_corrections and (until is None or pending_corrections[0].available < until):
@@ -997,8 +1023,7 @@ def build_history(
                 if late:  # a restated filing (TOTVS's 2020 and 2021 ITRs, delivered again in 2022 with the same figures) that repeats every figure adds nothing
                     raise ValueError(f"{c.url}: a correction published after a later quarter of the same fiscal year is not supported")
                 factor = c.per_share_factors[0] if series in PER_SHARE else 1.0
-                note = f"corrected by the filing published {c.published:%Y-%m-%d %H:%M}" + (f"; first published as {num(old.value)}" if old else "")
-                q = QuarterValue(value, c.available, c.published, factor=factor, note=note)
+                q = QuarterValue(value, c.available, c.published, factor=factor, note=correction_note(c, old, original), replaced=old)
                 q.observations.append(Observation(value, c.url, derived))
                 quarters[series][c.period] = q
                 changed = True
@@ -1006,11 +1031,18 @@ def build_history(
                 continue
             latest = rows_of[-1]
             row, detail = row_of(latest)
-            row = {**row, "published": f"{c.published:%Y-%m-%d %H:%M}", "available_date": c.available}
+            same_day = c.available == ttm_rows[-1]["available_date"]
+            published = max(c.published, latest.published) if same_day else c.published  # a completed row shows the later of the two times
+            row = {**row, "published": f"{published:%Y-%m-%d %H:%M}", "available_date": c.available}
             detail = {**detail, "published": row["published"], "note": "; ".join(x for x in (detail["note"], c.note) if x)}
-            ttm_rows.append(row)
-            details.append(detail)
-            rows_of.append(latest)
+            if latest.provisional and latest.period == c.period:  # the exact figures of the latest row's own provisional period
+                detail["provisional"] = False
+            if same_day:  # available on the same day as the latest row: that row is completed
+                ttm_rows[-1], details[-1] = row, detail
+            else:
+                ttm_rows.append(row)
+                details.append(detail)
+                rows_of.append(latest)
 
     for a in sorted(announcements.values(), key=lambda x: x.available):
         add_supplements(a.available)
@@ -1036,7 +1068,8 @@ def build_history(
                     touched.append((period, value))
             if series in FLOWS:
                 _derive_from_ytd(series, quarters[series], ytd[series], a, record, step, fiscal_year_end)
-                _cross_check_ytd(quarters[series], touched, a, step, fiscal_year_end)
+                if not (a.provisional and a.period in replaced):  # see record
+                    _cross_check_ytd(quarters[series], touched, a, step, fiscal_year_end)
 
         processed.append(a.period)
         row, detail = row_of(a)

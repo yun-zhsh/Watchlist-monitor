@@ -100,3 +100,11 @@ class HttpClient:
 
     def get_json(self, url: str, params: dict | None = None) -> dict:
         return json.loads(self.get_bytes(url, params))
+
+    def get_json_uncached(self, url: str, params: dict | None = None) -> dict:
+        """GET JSON without the cache (an answer that changes, or one whose request carries a secret that must not key a saved file)."""
+        return self._send("get", url, 3, params=params).json()
+
+    def post_text(self, url: str, data: dict) -> str:
+        """POST a form and return the answer as text, without the cache."""
+        return self._send("post", url, 3, data=data).text

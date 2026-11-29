@@ -145,7 +145,8 @@ def parse_tifrs(title: str, pdf: bytes, texts: list[str] | None = None) -> Parse
     except MisprintedAmount as e:
         after = " ".join(texts[income_pages[-1] + 1:])
         revenue = row(REVENUE_NOTE_RE, after, "Revenue from contracts with customers (revenue note)")
-        notes["revenue"] = f"{e}; the figure is taken from the revenue note (revenue from contracts with customers)"
+        # no "; " inside: the saved note column of the parse results joins the notes with it (filings.announcements_to_frame)
+        notes["revenue"] = f"{e}, so the figure is taken from the revenue note (revenue from contracts with customers)"
     values = {
         "revenue": revenue,
         "profit": row(PROFIT_RE, income, "Profit attributable to owners of the parent"),

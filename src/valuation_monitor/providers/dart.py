@@ -60,7 +60,16 @@ TIME_RE = re.compile(r">\s*(\d\d):(\d\d)\s*<")
 
 
 class DartError(RuntimeError):
-    """A request to DART failed; the message never contains the API key."""
+    """A request to DART failed; the message never contains the API key. `status` is the HTTP status of a refused request, if any."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+    @property
+    def refused(self) -> bool:
+        """Whether DART refused the request (HTTP 403 Forbidden): then the repository mirror may give the saved filing time."""
+        return self.status == 403
 
 
 @dataclass(frozen=True)
@@ -117,7 +126,7 @@ def parse_day_list(html: str) -> dict[str, str]:
 
 def _fail(what: str, error: requests.RequestException) -> DartError:
     status = error.response.status_code if getattr(error, "response", None) is not None else None
-    return DartError(f"{what} failed ({type(error).__name__}{f', HTTP {status}' if status else ''})")
+    return DartError(f"{what} failed ({type(error).__name__}{f', HTTP {status}' if status else ''})", status)
 
 
 class DartClient:

@@ -120,7 +120,7 @@ SERIES_LABELS = {
     "equity": "Equity attributable to owners",
     "wa_shares": "Weighted average shares",
 }
-PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 4, "cn_report": 9, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 1, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
+PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 4, "cn_report": 9, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 2, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
 SUPPLEMENT_FORMAT = "adjusted_eps_release"  # the layout of a supplementary document (XP's press release, see release_eps.py); its parse results carry their own version
 SUPPLEMENT_PARSER_VERSION = 1  # add 1 when the rules of release_eps.py change (or those of tsmc_release.parse_slides, which reads TSMC's supplementary slides); and of infosys.parse_statements (Infosys's IFRS statements)
 SUPPLEMENT_SERIES = ("non_ifrs_eps", "equity")  # what a supplementary document may add: XP's press release its Non-GAAP EPS, TSMC's slides (until 2019) the equity
@@ -158,9 +158,9 @@ PROVISIONAL_NOTES = {
     "CN": "comes from the express report (not audited by the accounting firm, so it may differ slightly from the final report numbers); it is replaced automatically when the report is out",
     "*": "is preliminary and is replaced automatically when the official report is out",
 }
-PRELIMINARY_KINDS = {"cn_report": "express report"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
+PRELIMINARY_KINDS = {"cn_report": "express report", "skhynix_statements": "earnings presentation"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
 PROVISIONAL_FORMAT_NOTES = {  # a layout whose preliminary data differs from that of the other stocks of its market; used instead of PROVISIONAL_NOTES
-    "skhynix_statements": "comes from the earnings presentation (before the auditors' review; revenue, net profit and equity in KRW billions, net profit and equity including non-controlling interests); it is replaced automatically when the English report is on the IR website",
+    "skhynix_statements": "comes from the earnings presentation (before the auditors' review; revenue, net profit and equity in KRW billions, net profit and equity including non-controlling interests); it is replaced automatically by the figures of the English report, from the time the Korean statements are filed on DART",
 }
 
 
@@ -437,6 +437,7 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
         return Announcement(
             parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
             filing.provisional, "" if parsed.quarterly else "full year", note=filing.note, series_notes=dict(parsed.notes or {}),
+            correction=filing.correction,
         )
     if fmt == "cvm_statements":  # Brazil: ITR (single quarters) and DFP (the year) delivered to CVM, or a later version of one
         parsed = parse_cvm_statements(filing.content)
@@ -1023,6 +1024,8 @@ def build_history(
                 if late:  # a restated filing (TOTVS's 2020 and 2021 ITRs, delivered again in 2022 with the same figures) that repeats every figure adds nothing
                     raise ValueError(f"{c.url}: a correction published after a later quarter of the same fiscal year is not supported")
                 factor = c.per_share_factors[0] if series in PER_SHARE else 1.0
+                if series in SHARE_COUNTS:
+                    shares_basis[c.period] = c.shares_basis  # e.g. the full-year shares of an annual report after the quarter's own of an earnings presentation
                 q = QuarterValue(value, c.available, c.published, factor=factor, note=correction_note(c, old, original), replaced=old)
                 q.observations.append(Observation(value, c.url, derived))
                 quarters[series][c.period] = q
@@ -1139,6 +1142,11 @@ def _ttm_row(
             shares, source, basis = implied, "implied", ""  # the earlier periods have no disclosed shares either: fall back to implied
     revenue_ttm = total(revenue)
     equity = quarters["equity"].get(a.period)
+    equity_note = equity.note if equity else ""
+    if equity is None and a.provisional and (a.period - 4 // per_year) in quarters["equity"]:
+        # a preliminary filing without the equity (SK Hynix's 2022 Q4 presentation): the previous period's until the report gives this one's
+        equity = quarters["equity"][a.period - 4 // per_year]
+        equity_note = "; ".join(x for x in (f"equity at the end of {label(a.period - 4 // per_year)}: the {label(a.period)} preliminary filing does not give it", equity.note) if x)
     row = {
         "report_date": a.period.end_time.normalize(),
         "published": f"{a.published:%Y-%m-%d %H:%M}",
@@ -1173,7 +1181,7 @@ def _ttm_row(
         "shares_parts": parts,
         "shares_implied": implied,
         "equity": row["equity"],
-        "equity_note": equity.note if equity else "",  # what is special about this equity (Alphabet: the preferred stock left out)
+        "equity_note": equity_note,  # what is special about this equity (Alphabet: the preferred stock left out)
         "revenue_per_share_ttm": row["revenue_per_share_ttm"],
         "book_value_per_share": row["book_value_per_share"],
     }

@@ -20,6 +20,7 @@ from valuation_monitor.providers.samsung import SamsungIrProvider
 from valuation_monitor.providers.advantech import AdvantechIrProvider
 from valuation_monitor.providers.cvm import CvmProvider
 from valuation_monitor.providers.mirror import FilingsMirror
+from valuation_monitor.providers.dart import DartClient
 from valuation_monitor.providers.skhynix import SkHynixIrProvider
 from valuation_monitor.providers.sec import SecProvider, SecUserAgentMissing, make_http_client
 from valuation_monitor.providers.tencent import TencentQuoteProvider
@@ -111,7 +112,7 @@ class Monitor:
             XjStorageProvider(http, self.data_dir / "filings"),
             AdvantechIrProvider(http, self.data_dir / "filings"),
             CvmProvider(http, self.data_dir / "filings", mirror=mirror),
-            SkHynixIrProvider(http, self.data_dir / "filings", mirror=mirror),
+            SkHynixIrProvider(http, self.data_dir / "filings", mirror=mirror, dart=DartClient.from_env(http)),  # without DART_API_KEY: no DART lookups
         )
 
     @property

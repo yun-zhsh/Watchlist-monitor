@@ -760,7 +760,7 @@ src/valuation_monitor/
   kifrs.py                         extracts earnings data from Samsung's English consolidated financial statements (K-IFRS)
   travelsky.py                     extracts earnings data from TravelSky's results announcements (IFRS until 2020H1, CASBE from 2020)
   cn_report.py                     extracts earnings data from A-share Chinese periodic and express reports
-  cn_patterns.py                   the Chinese patterns used to read A-share filings (with jp_patterns.py the only modules with Chinese or Japanese text)
+  cn_patterns.py                   the Chinese patterns used to read A-share filings (with jp_patterns.py and kr_patterns.py the only modules with Chinese, Japanese or Korean text)
   tifrs.py                         extracts earnings data from Advantech's English consolidated financial statements (Taiwan-IFRS)
   cvm_statements.py                extracts earnings data from the extracts of the ITR and DFP statements delivered to Brazil's CVM (TOTVS), by account code; reads the delivered documents' XML
   tsmc_release.py                  extracts earnings data from TSMC's earnings releases and conference slides, and its equity from the consolidated financial statements excerpts
@@ -769,10 +769,11 @@ src/valuation_monitor/
   skhynix.py                       extracts earnings data from SK Hynix's English review and audit reports and earnings presentations (K-IFRS)
   jp_tanshin.py                    extracts earnings data from the Japanese Kessan Tanshin (and their corrections)
   jp_patterns.py                   the Japanese patterns used to read the Kessan Tanshin
+  kr_patterns.py                   the Korean patterns used to read the report names of DART filings
   cid_fonts.py                     decodes Chinese PDF fonts that have no Unicode map, with Adobe's CID-to-Unicode tables
   cmaps/                           those tables (Adobe-GB1-UCS2, Adobe-CNS1-UCS2) and their BSD-3-Clause NOTICE
   supplied/                        originals supplied by the maintainer where the regular source lacks them (BIDU: the statement pages of the fourth-quarter 2020 release)
-  providers/                       data sources (hkex.py HKEXnews, sec.py SEC EDGAR, samsung.py Samsung IR website, cninfo.py CNINFO, advantech.py Advantech IR website, cvm.py Brazil's CVM (open data and delivered documents), skhynix.py SK Hynix IR website (with skhynix_call_times.csv), xj_storage.py the Japanese IR library on Xj-Storage, tencent.py prices, yahoo.py prices/splits/FX, http.py cache/retry/rate limit, mirror.py the repository mirror of the saved filings for the Cloud Run job)
+  providers/                       data sources (hkex.py HKEXnews, sec.py SEC EDGAR, samsung.py Samsung IR website, cninfo.py CNINFO, advantech.py Advantech IR website, cvm.py Brazil's CVM (open data and delivered documents), skhynix.py SK Hynix IR website (with skhynix_call_times.csv), xj_storage.py the Japanese IR library on Xj-Storage, tencent.py prices, yahoo.py prices/splits/FX, http.py cache/retry/rate limit, dart.py the filing times of the Korean statements on DART (OpenDART, key DART_API_KEY), mirror.py the repository mirror of the saved filings for the Cloud Run job)
   metrics/                         metrics (base.py defines the interface and the daily calculation detail, multiples.py implements PE, Non-IFRS/Non-GAAP PE, PS, PB)
   analysis.py                      historical percentile and level
   report.py                        text report and trend charts (CLI)

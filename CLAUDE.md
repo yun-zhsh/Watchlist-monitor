@@ -11,13 +11,14 @@
 - "Runtime-visible" means: web pages (text, buttons, tooltips, charts), CLI output and error messages,
   downloaded files (file names, CSV column names and contents, zip), generated data files under `data/`
   (CSV/JSON, including filing titles and source notes), GitHub Actions step names, and everything in `config.yaml`.
-- Exceptions, because they are Chinese or Japanese by nature: `src/valuation_monitor/cn_patterns.py` (patterns used to *read*
+- Exceptions, because they are Chinese, Japanese or Korean by nature: `src/valuation_monitor/cn_patterns.py` (patterns used to *read*
   Chinese-language A-share filings; never displayed), the Chinese string fixtures in `tests/test_cn.py`, and the saved
   original Chinese PDFs under `data/filings/002415.SZ/`, `data/filings/002410.SZ/`, `data/filings/300308.SZ/`, `data/filings/600111.SS/` and `data/filings/601009.SS/`;
   likewise `src/valuation_monitor/jp_patterns.py` (patterns used to *read* the Japanese Kessan Tanshin), the Japanese string
   fixtures in `tests/test_jp.py`, and the saved original Japanese PDFs under `data/filings/3697.T/`; likewise the saved original PDFs of SK Hynix
   under `data/filings/000660.KS/` may contain Korean (footnotes of its earnings presentations; the pages saved so far have none), while their
-  saved file names, the index and everything read from them stay English.
+  saved file names, the index and everything read from them stay English; likewise `src/valuation_monitor/kr_patterns.py` (patterns used
+  to *read* the Korean report names of DART filings; never displayed or saved) and the Korean string fixtures in `tests/test_kr_dart.py`.
 - `tests/test_english_only.py` enforces this (string literals, comments and docstrings in `src/` and `tests/`,
   templates, static files, config, workflow, README/docs, `data/` text files and the text cells of `data/valuation.db`, rendered pages and downloads).
   Keep it green; extend it when adding new output channels or file types.

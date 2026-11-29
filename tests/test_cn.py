@@ -757,3 +757,28 @@ def test_saved_northern_rare_earth_figures():
     assert new_q3.quarterly and new_q3.values["eps"] == [0.4407] and new_q3.values["profit"] == pytest.approx([1592.92996878])
     assert report("2014 annual report").values["wa_shares"] == pytest.approx([2422.044])  # before the 10-for-5 conversion of 2015
     assert report("2025 annual express report").values["wa_shares"] == pytest.approx([3615.0658])
+
+
+@saved_innolight
+def test_store_parses_again_an_annual_report_whose_express_report_was_saved_later(tmp_path):
+    """Innolight's 2020 annual report was parsed while its express report was not yet in the index, so the saved row kept the
+    annual report's own time (2021-04-26 23:45) without a note. Once the express report is in the index, the provider gives the
+    annual report the express report's time (2021-02-26 18:33) and a note; the saved result is then parsed again, not reused."""
+    from valuation_monitor.providers.base import Filing
+    from valuation_monitor.store import EarningsStore
+
+    index = json.loads((INNOLIGHT / "index.json").read_text(encoding="utf-8"))
+    annual = next(e for e in index if e["id"] == "1209816698")
+    content = (INNOLIGHT / annual["file"]).read_bytes()
+    store = EarningsStore(tmp_path)
+    splits = pd.Series(dtype=float)
+    before = Filing(annual["title"], pd.Timestamp(annual["published"]), annual["url"], content)
+    first = store.load("300308.SZ", [before], splits, fmt="cn_report", market=CN)
+    assert first.announcements[0].published == pd.Timestamp("2021-04-26 23:45") and first.announcements[0].note == ""
+
+    provider = CninfoProvider(None, INNOLIGHT.parent)  # offline: the saved index, which has the express report
+    after = next(f for f in provider.results_announcements("300308.SZ", datetime(2021, 1, 1)) if f.url == annual["url"])
+    assert after.published == pd.Timestamp("2021-02-26 18:33:04") and "publication time kept from the express report" in after.note
+    again = store.load("300308.SZ", [after], splits, fmt="cn_report", market=CN)
+    assert again.announcements[0].published == pd.Timestamp("2021-02-26 18:33") and again.announcements[0].note == after.note
+    assert again.announcements[0].values == first.announcements[0].values  # the same figures, from the express report's time

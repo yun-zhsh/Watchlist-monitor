@@ -374,6 +374,7 @@ Notes:
 - Yahoo's adjusted prices change retroactively with new ex-rights events by nature; when a change is found the whole series is downloaded again (older versions of the database are still in git history).
 - Today's prices can still change before the close, so they take part in the calculation but are not saved. Whether a day has "closed" is decided in each source's own timezone: Hong Kong time for HK stocks, London time for Yahoo FX.
 - After the parsing rules are improved (add 1 to the number of the layout in `PARSER_VERSIONS` in `filings.py`) the saved parse results are invalidated automatically and parsed again.
+- For the layouts in `REPARSE_WHEN_TIME_CHANGES` (`store.py`: `skhynix_statements`, `cn_report`) a saved filing is also parsed again when its source gives it another publication time, status or note: an SK Hynix call time listed later, or an A-share express report saved after its annual report had been parsed (the annual report then takes the express report's publication time, as every other express and annual report pair does).
 - Other features can read the database directly; every table has a `symbol` (or `pair`) column that tells the stocks apart.
 - The schema version is kept in SQLite's `user_version`; a database written by a newer version of the program is refused instead of being damaged.
 

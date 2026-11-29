@@ -284,9 +284,20 @@ def test_a_run_without_new_filings_parses_nothing_and_stays_settled(tmp_path, mo
     what it was before it), and once run, the next run rewrites nothing in the earnings tables.
 
     The committed database itself need not be settled: a stock parsed by a scheduled run of the code before store.as_saved
-    (Tesla when it was added) keeps last-digit values in its ttm rows until the next run rewrites them once."""
+    (Tesla when it was added) keeps last-digit values in its ttm rows until the next run rewrites them once. Likewise a filing
+    of a layout in store.REPARSE_WHEN_TIME_CHANGES whose saved publication time, status or note is no longer what the provider
+    gives (Innolight's 2020 annual report, saved before its express report was in the index) is parsed again once, by the
+    first scheduled run after the change; only such filings may be parsed here."""
+    import sqlite3
 
-    def no_parse(*args, **kwargs):
+    with sqlite3.connect(ROOT / "data" / "valuation.db") as conn:
+        saved_rows = {url: (published, provisional, note) for url, published, provisional, note in conn.execute("SELECT url, published, provisional, note FROM announcements")}
+    real_parse = store_module.parse_announcement
+
+    def no_parse(filing, fmt, *args, **kwargs):
+        now = (f"{pd.Timestamp(filing.published):%Y-%m-%d %H:%M}", str(int(filing.provisional)), filing.note)
+        if fmt in store_module.REPARSE_WHEN_TIME_CHANGES and filing.url in saved_rows and saved_rows[filing.url] != now:
+            return real_parse(filing, fmt, *args, **kwargs)
         raise AssertionError("nothing should be parsed again")
 
     monkeypatch.setattr(store_module, "parse_announcement", no_parse)

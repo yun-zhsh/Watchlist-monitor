@@ -579,7 +579,7 @@ def test_a_fourth_quarter_report_after_its_presentation_counts_from_its_own_time
     quarter = lambda p, d, eps, eq: hynix(p, d, True, {"revenue": [100.0, 90.0], "profit": [7.0, 6.0], "eps": [10.0, 9.0], "wa_shares": [0.7, 0.7], "equity": [eq, 800.0]})  # noqa: E731
     parsed = [
         quarter("2022Q1", "2022-04-27 09:00", 10.0, 900.0), quarter("2022Q2", "2022-07-27 09:00", 10.0, 950.0), quarter("2022Q3", "2022-10-26 09:00", 10.0, 1000.0),
-        # the presentation: the quarter's own figures, no equity (as SK Hynix's 2022 Q4 one)
+        # the presentation: the quarter's own figures, no equity
         hynix("2022Q4", "2023-02-01 09:00", True, {"revenue": [101.0], "profit": [7.1], "eps": [10.2], "wa_shares": [0.7]}, provisional=True),
         # the audit report from the DART filing time: the full year, with the full-year shares
         hynix("2022Q4", "2023-03-10 17:34", False, {"revenue": [400.0, 360.0], "profit": [28.4, 24.0], "eps": [40.6, 36.0], "wa_shares": [0.7, 0.7], "equity": [1100.0, 800.0]},
@@ -588,10 +588,10 @@ def test_a_fourth_quarter_report_after_its_presentation_counts_from_its_own_time
     history = build_history(parsed, preliminary_kind=PRELIMINARY_KINDS["skhynix_statements"])
     rows = history.ttm.set_index("published")
     early, exact = rows.loc["2023-02-01 09:00"], rows.loc["2023-03-10 17:34"]
-    assert early["eps_ttm"] == 40.2 and early["equity"] == 1000.0  # the 2022 Q3 equity until the report gives the Q4 one
+    assert early["eps_ttm"] == 40.2 and pd.isna(early["equity"])  # no equity until the report (but see test_the_one_exception_...)
     assert exact["eps_ttm"] == 40.6 and exact["equity"] == 1100.0 and exact["available_date"] == pd.Timestamp("2023-03-11")
     early_detail = next(d for d in history.ttm_detail if d["published"] == "2023-02-01 09:00")
-    assert early_detail["provisional"] and early_detail["equity_note"].startswith("equity at the end of 2022Q3: the 2022Q4 preliminary filing does not give it")
+    assert early_detail["provisional"]
     exact_detail = next(d for d in history.ttm_detail if d["published"] == "2023-03-10 17:34")
     assert not exact_detail["provisional"] and exact_detail["shares_basis"] == "full year" and exact_detail["shares_source"] == "derived"
     q4 = history.quarters["eps"][pd.Period("2022Q4", freq="Q")]
@@ -629,3 +629,38 @@ def test_the_report_after_its_presentation_still_cross_checks_the_prior_year():
     assert [o.value for o in q.observations] == [648.154, 632.890]  # the presentation (the report repeats it: no new value), the next year's report
     assert any(d.startswith("Net profit attributable to owners 2020Q1 differs between filings") for d in history.discrepancies())
     assert pd.Period("2019Q1", freq="Q") in history.quarters["revenue"]  # a period known only from a report's prior-year column
+
+
+def test_the_one_exception_the_2022q4_equity_of_the_report_from_the_call(tmp_path):
+    """The maintainer's single exception to strict point in time (EQUITY_FROM_REPORT): the 2022 Q4 presentation gives no equity, so the 2022 Q4
+    report's equity is used from the call, noted wherever the PB calculation is shown; its other figures keep their own times."""
+    from valuation_monitor.audit import explain
+    from valuation_monitor.providers.skhynix import EQUITY_FROM_REPORT
+    from valuation_monitor.store import EarningsStore
+
+    assert EQUITY_FROM_REPORT == {(2022, 4)}
+    no_equity = text_pdf([["Earnings Results"], ["(Unit : KRW Billion) '22 Q4 '22 Q3 '21 Q4 Q/Q Y/Y", "Revenue 9,500 9,000 8,000 +6% +19%",
+                                                 "Net Profit 1,450 1,400 700 +4% +107%", "EPS (KRW) Basic 2,070 2,000 1,000 Diluted 2,060 1,990 990",
+                                                 "Shares Outstanding (Mil. Shares) Basic 700 700 700 Diluted 701 701 701"]])
+    calls = [(2022, 3, "Oct 26, 2022/ 9:00 AM KST"), (2022, 4, "Feb 1, 2023/ 9:00 AM KST"), (2023, 1, "Apr 26, 2023/ 9:00 AM KST")]
+    reports = [(2022, "SK hynix_2022_3Q_Consolidated.pdf", "/attach/r3.pdf"), (2022, "SK hynix_FY22 Audit Report_Consolidated.pdf", "/attach/r4.pdf"),
+               (2023, "SK hynix_2023_1Q_Consolidated.pdf", "/attach/r5.pdf")]
+    files = {CDN + "/attach/r3.pdf": report_pdf(2022, 3), CDN + "/attach/r4.pdf": report_pdf(2022, 4), CDN + "/attach/r5.pdf": report_pdf(2023, 1),
+             CDN + "/attach/deck20223.pdf": deck_pdf(2022, 3), CDN + "/attach/deck20224.pdf": no_equity, CDN + "/attach/deck20231.pdf": deck_pdf(2023, 1)}
+    dart = FakeDart({(2022, 3): "2022-11-14 16:12", (2022, 4): "2023-03-10 17:34", (2023, 1): "2023-05-15 16:06"})
+    filings = SkHynixIrProvider(FakeHttp(calls, reports, files), tmp_path, tmp_path / "no-list.csv", dart=dart).results_announcements("000660.KS", SINCE)
+    note = "as a maintainer exception, the equity of the 2022 Q4 report (its Korean statements filed on DART 2023-03-10 17:34) is used from the call"
+    q4 = [f for f in filings if "2022 Q4" in f.title]
+    assert [(f.title, f.provisional, "equity_report" in f.attachments, note in f.note) for f in q4] == [
+        ("SK Hynix 2022 Q4 earnings presentation", True, True, True), ("SK Hynix 2022 Q4 consolidated financial statements", False, False, False)]
+    assert all("equity_report" not in f.attachments for f in filings if "2022 Q4" not in f.title)  # one quarter only
+    history = EarningsStore(tmp_path).load("000660.KS", filings, pd.Series(dtype=float), fmt="skhynix_statements", market=KR)
+    for again in (False, True):  # parsed, then read from the saved results
+        if again:
+            history = EarningsStore(tmp_path).load("000660.KS", filings, pd.Series(dtype=float), fmt="skhynix_statements", market=KR)
+        rows = history.ttm.set_index("published")
+        assert rows.loc["2023-02-01 09:00", "equity"] == 50_000_000 == rows.loc["2023-03-10 17:34", "equity"]  # the report's, from the call
+        detail = next(d for d in history.ttm_detail if d["published"] == "2023-02-01 09:00")
+        assert note in detail["equity_note"] and note in " ".join(explain("book_value_per_share", detail))
+        eps = history.quarters["eps"][pd.Period("2022Q4", freq="Q")]
+        assert (eps.value, eps.published) == (2070, pd.Timestamp("2023-02-01 09:00"))  # the other figures: the presentation's, at the call (none of the report's)

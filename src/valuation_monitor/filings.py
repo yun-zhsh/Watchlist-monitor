@@ -434,6 +434,12 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
         )
     if fmt == "skhynix_statements":  # SK Hynix: review or audit report, or earnings presentation; keeps the explanation of the publication time
         parsed = parse_skhynix_deck(filing.title, filing.content) if "presentation" in filing.title else parse_skhynix_report(filing.title, filing.content)
+        if "equity_report" in filing.attachments:  # the one exception to strict point in time (providers/skhynix.EQUITY_FROM_REPORT): the report's equity from the call
+            if "equity" in parsed.values:
+                raise ValueError(f"{filing.url}: the presentation gives the equity, so the report's is not to be used from the call")
+            report = parse_skhynix_report(filing.title.replace("earnings presentation", "consolidated financial statements"), filing.attachments["equity_report"])
+            parsed.values["equity"] = report.values["equity"][:1]
+            parsed = parsed._replace(notes={**(parsed.notes or {}), "equity": filing.attachments["equity_note"].decode("utf-8")})
         return Announcement(
             parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
             filing.provisional, "" if parsed.quarterly else "full year", note=filing.note, series_notes=dict(parsed.notes or {}),
@@ -1170,11 +1176,6 @@ def _ttm_row(
             shares, source, basis = implied, "implied", ""  # the earlier periods have no disclosed shares either: fall back to implied
     revenue_ttm = total(revenue)
     equity = quarters["equity"].get(a.period)
-    equity_note = equity.note if equity else ""
-    if equity is None and a.provisional and (a.period - 4 // per_year) in quarters["equity"]:
-        # a preliminary filing without the equity (SK Hynix's 2022 Q4 presentation): the previous period's until the report gives this one's
-        equity = quarters["equity"][a.period - 4 // per_year]
-        equity_note = "; ".join(x for x in (f"equity at the end of {label(a.period - 4 // per_year)}: the {label(a.period)} preliminary filing does not give it", equity.note) if x)
     row = {
         "report_date": a.period.end_time.normalize(),
         "published": f"{a.published:%Y-%m-%d %H:%M}",
@@ -1209,7 +1210,7 @@ def _ttm_row(
         "shares_parts": parts,
         "shares_implied": implied,
         "equity": row["equity"],
-        "equity_note": equity_note,  # what is special about this equity (Alphabet: the preferred stock left out)
+        "equity_note": equity.note if equity else "",  # what is special about this equity (Alphabet: the preferred stock left out)
         "revenue_per_share_ttm": row["revenue_per_share_ttm"],
         "book_value_per_share": row["book_value_per_share"],
     }

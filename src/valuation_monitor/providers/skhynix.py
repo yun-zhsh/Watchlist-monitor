@@ -76,6 +76,13 @@ NOTES = {
     "date": "the IR website gives only the date of the earnings call; taken as after the 15:30 close, so the figures count from the next trading day",
 }
 REPORT_NOTE = "the figures come from the English review or audit report, uploaded to the IR website weeks after the call"
+# The one exception to strict point in time (the maintainer's decision): the 2022 Q4 earnings presentation gives no equity, so the equity of the
+# 2022 Q4 report is used from the call (a deliberate look-ahead of 27 trading days for this one figure); every other figure keeps its own time.
+EQUITY_FROM_REPORT = {(2022, 4)}
+EQUITY_EXCEPTION_NOTE = (
+    "equity not in the earnings presentation: as a maintainer exception, the equity of the {year} Q{quarter} report (its Korean statements filed on DART "
+    "{filed:%Y-%m-%d %H:%M}) is used from the call (a deliberate look-ahead for this one figure)"
+)
 EARLY_TIME_NOTES = {  # why a report keeps the time of the call
     "unreadable": "the earnings presentation of this quarter is in a layout the program does not read, so the report's figures keep the time of the call (a slight look-ahead: the reviewed figures were filed weeks later)",
     "no_dart": "the time the Korean statements were filed on DART is not known yet, so the report's figures keep the time of the call for now (a slight look-ahead)",
@@ -284,10 +291,13 @@ class SkHynixIrProvider:
         since_ts = pd.Timestamp(since)
         early: dict[tuple[int, int], Filing] = {}
         filings = []
+        exact = {(e["year"], e["quarter"]): e for e, role in uses(index) if role == "exact"}
         for e, role in uses(index):
             if pd.Timestamp(e["published"]) < since_ts:
                 continue
             f = self._filing(folder, e, role)
+            if role == "early" and (e["year"], e["quarter"]) in EQUITY_FROM_REPORT:
+                f = self._with_report_equity(folder, f, exact[(e["year"], e["quarter"])])
             if role == "early":
                 early[(e["year"], e["quarter"])] = f
             elif role == "exact" and (e["year"], e["quarter"]) in early:
@@ -295,6 +305,14 @@ class SkHynixIrProvider:
             else:
                 filings.append(f)
         return sorted(filings + list(early.values()), key=lambda f: f.published)
+
+    @staticmethod
+    def _with_report_equity(folder: Path, f: Filing, report: dict) -> Filing:
+        """The presentation of a quarter of EQUITY_FROM_REPORT, carrying its report so that the report's equity is used from the call (noted)."""
+        note = EQUITY_EXCEPTION_NOTE.format(year=report["year"], quarter=report["quarter"], filed=pd.Timestamp(report["dart"]["filed"]))
+        f.attachments = {"equity_report": (folder / report["file"]).read_bytes(), "equity_note": note.encode("utf-8")}
+        f.note = "; ".join(x for x in (f.note, note) if x)  # (a changed note makes the store parse it again)
+        return f
 
     def _filing(self, folder: Path, e: dict, role: str) -> Filing:
         if e["kind"] == "presentation":

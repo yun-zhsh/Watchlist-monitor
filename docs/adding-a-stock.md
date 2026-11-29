@@ -65,7 +65,9 @@ the rule says (usually README's ["What it tracks"](../README.md#what-it-tracks) 
   paired in `providers/base.py` `early_and_exact`). One existing layout still gives the
   exact figures the earlier time until a planned change is merged (`kifrs_statements`, the call data of Samsung; see the item on preliminary figures in [docs/operations.md](operations.md) and README's
   ["Planned: optional early time for exact figures"](../README.md#planned-optional-early-time-for-exact-figures)); new layouts follow
-  the strict rule.
+  the strict rule. **The single exception (maintainer):** SK Hynix's 2022 Q4 earnings presentation gives no equity, so the equity of its
+  report is used from the call (27 trading days early, noted with the PB; `EQUITY_FROM_REPORT` in `providers/skhynix.py`). Any other
+  exception is a maintainer decision, made explicit in code in one place, with a test, and listed here and in README's "Known limitations".
 
 ### Company history
 

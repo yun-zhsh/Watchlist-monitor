@@ -786,6 +786,8 @@ tests/                             unit tests (offline, no network access)
 
 ## Extending
 
+The standing rules for every new stock, market or data source (metric bases, sources and parsers, verification before and after a merge) are in [docs/adding-a-stock.md](docs/adding-a-stock.md); read them first.
+
 - **Add a Hong Kong stock**: add an entry under `stocks` in `config.yaml` (symbol, English name, `filing_format`, `metrics`) and run once; the program downloads all earnings announcements from HKEXnews automatically. **Always check the data the first time**: look for parse errors; check in the `periods` table of `data/valuation.db` that revenue, net profit and shares look reasonable (they should be stable, and the disclosed shares should be close to the implied cross-check value); check a few numbers against the narrative text on page 1 of the announcement. If the company's announcement layout differs from both existing HK layouts, add a parse function to `FORMATS` in `filings.py`.
 - **New metric**: extract the extra data from the filings in `filings.py`, implement the metric class under `metrics/` (metrics of the "price / per-share figure" kind can inherit `PriceMultiple` directly), then register it in `metrics/__init__.py`.
 - **Add a US stock** (foreign private issuer whose results are filed on 6-K): add an entry to `config.yaml` (symbol, English name, `market: US`, `cik`, `metrics`, and `eps_basis` only if a PE has to be on diluted EPS because the company discloses no basic figure); the `cik` can be found on the company's EDGAR page. The rest is as above: check the parse results the first time, and compare with the full-year figures of the company's 20-F annual report.
@@ -814,6 +816,15 @@ API as a second source for A-shares (and possibly US stocks), a backtest of Sams
 change of the Korean source, a check of the A-share bonus share history, the PS and PB share basis of Samsung, and an MCP tool that
 returns the saved prices with their sources. The complete specification, the plan and the open questions are in
 [docs/price-sources.md](docs/price-sources.md).
+
+## Planned: optional early time for exact figures
+
+A setting, not built yet, to let the user choose whether the exact figures of a later document (an annual report after an express report,
+a reviewed report after an earnings presentation, the statements after a preliminary release) may keep the earlier document's publication
+time: a slight look-ahead in exchange for exact figures earlier. The default, and the target of the code, is strict point-in-time: the early
+figures from their own publication time, the exact ones only from theirs. Some layouts do not follow it yet (see
+[docs/adding-a-stock.md](docs/adding-a-stock.md) and the item on preliminary figures in [docs/operations.md](docs/operations.md)). The
+maintainer decides before it is built.
 
 ## To do
 

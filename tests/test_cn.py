@@ -94,7 +94,7 @@ def row(aid, title, date_ms, date):
     return {"announcementId": aid, "announcementTitle": title, "announcementTime": date_ms, "adjunctUrl": f"finalpage/{date}/{aid}.PDF", "_date": date}
 
 
-def test_provider_classifies_dates_and_replaces_the_express_report(tmp_path, monkeypatch):
+def test_provider_classifies_dates_and_keeps_the_express_report_until_its_report(tmp_path, monkeypatch):
     monkeypatch.setattr("valuation_monitor.providers.cninfo.excerpt_pages", lambda pdf: pdf)
     http = FakeHttp()
     ms = lambda s: int(pd.Timestamp(s, tz="Asia/Shanghai").timestamp() * 1000)  # noqa: E731
@@ -115,13 +115,20 @@ def test_provider_classifies_dates_and_replaces_the_express_report(tmp_path, mon
     provider.results_announcements("002415.SZ", datetime(2025, 12, 1))
     assert len(http.downloads) == n  # saved ones are not downloaded again
 
-    # after the annual report is out: the express report is replaced, and the annual report keeps the express report's publication day
+    # after the annual report is out: the express report stays a provisional record from its own time, and the annual report is a
+    # correction of it from the annual report's own time (strict point in time)
     http.lists[""].append(row("5", "2025年年度报告", ms("2026-04-18"), "2026-04-18"))
     found = provider.results_announcements("002415.SZ", datetime(2025, 12, 1))
-    annual = next(f for f in found if f.title == "2025 annual report")
-    assert not annual.provisional and annual.published == pd.Timestamp("2026-01-21 00:00")  # the annual report numbers first became public on the express report day
-    assert "publication time kept from the express report" in annual.note and "2026-04-18" in annual.note  # the note says the numbers are the annual report's and the publication time is the express report's
-    assert [f.title for f in found] == ["2025 annual report", "2026 Q3 report"]
+    assert [(f.title, f.provisional, f.correction) for f in found] == [
+        ("2025 annual express report", True, False), ("2025 annual report", False, True), ("2026 Q3 report", False, False),
+    ]
+    annual = found[1]
+    assert annual.published == pd.Timestamp("2026-04-18 00:00")  # its own time, not the express report's
+    assert annual.note == "exact figures from the 2025 annual report published 2026-04-18 00:00; until then those of the express report published 2026-01-21 00:00"
+    assert provider.release_info("002415.SZ") == {}  # no record takes its figures from a later document
+    # an express report before the window is not on record, so its report is an ordinary record
+    later = provider.results_announcements("002415.SZ", datetime(2026, 2, 1))
+    assert [(f.title, f.correction) for f in later] == [("2025 annual report", False), ("2026 Q3 report", False)] and later[0].note == ""
 
 
 @saved
@@ -761,9 +768,9 @@ def test_saved_northern_rare_earth_figures():
 
 @saved_innolight
 def test_store_parses_again_an_annual_report_whose_express_report_was_saved_later(tmp_path):
-    """Innolight's 2020 annual report was parsed while its express report was not yet in the index, so the saved row kept the
-    annual report's own time (2021-04-26 23:45) without a note. Once the express report is in the index, the provider gives the
-    annual report the express report's time (2021-02-26 18:33) and a note; the saved result is then parsed again, not reused."""
+    """Innolight's 2020 annual report was parsed while its express report was not yet in the index, so the saved row is an ordinary
+    record without a note. Once the express report is in the index, the provider makes the annual report a correction of it (same
+    time, 2021-04-26 23:45, with a note); the saved result is then parsed again, not reused."""
     from valuation_monitor.providers.base import Filing
     from valuation_monitor.store import EarningsStore
 
@@ -775,10 +782,60 @@ def test_store_parses_again_an_annual_report_whose_express_report_was_saved_late
     before = Filing(annual["title"], pd.Timestamp(annual["published"]), annual["url"], content)
     first = store.load("300308.SZ", [before], splits, fmt="cn_report", market=CN)
     assert first.announcements[0].published == pd.Timestamp("2021-04-26 23:45") and first.announcements[0].note == ""
+    assert not first.announcements[0].correction
 
     provider = CninfoProvider(None, INNOLIGHT.parent)  # offline: the saved index, which has the express report
-    after = next(f for f in provider.results_announcements("300308.SZ", datetime(2021, 1, 1)) if f.url == annual["url"])
-    assert after.published == pd.Timestamp("2021-02-26 18:33:04") and "publication time kept from the express report" in after.note
-    again = store.load("300308.SZ", [after], splits, fmt="cn_report", market=CN)
-    assert again.announcements[0].published == pd.Timestamp("2021-02-26 18:33") and again.announcements[0].note == after.note
-    assert again.announcements[0].values == first.announcements[0].values  # the same figures, from the express report's time
+    found = {f.url: f for f in provider.results_announcements("300308.SZ", datetime(2021, 1, 1))}
+    after = found[annual["url"]]
+    express = next(f for f in found.values() if f.title == "2020 annual express report")
+    assert after.published == pd.Timestamp("2021-04-26 23:45:06") and after.correction and "express report published 2021-02-26 18:33" in after.note
+    again = store.load("300308.SZ", [express, after], splits, fmt="cn_report", market=CN)
+    corrected = next(a for a in again.announcements if a.url == annual["url"])
+    assert corrected.published == pd.Timestamp("2021-04-26 23:45") and corrected.correction and corrected.note == after.note
+    assert corrected.values == first.announcements[0].values  # the same figures, now replacing the express report's from the annual report's time
+
+
+# ---- strict point in time: an express report, then its report --------------------------------------------------------------
+
+
+def cn_announcement(period, published, values, quarterly, url, provisional=False, correction=False):
+    from valuation_monitor.filings import PERIOD_END_SHARES, Announcement
+
+    return Announcement(pd.Period(period, "Q"), pd.Timestamp(published), url, "CNY", quarterly, values, "CN", provisional, "", PERIOD_END_SHARES, correction=correction)
+
+
+def cn_year(annual_published="2026-04-17 21:20"):
+    """2025 Q1-Q3 (year to date after Q1), the 2025 express report, the annual report (a correction of it) and the 2026 Q1 report."""
+    fy = {"revenue": [1000.0, 900.0], "profit": [100.0, 90.0], "eps": [1.0, 0.9], "equity": [520.0, 500.0], "wa_shares": [100.0]}
+    return [
+        cn_announcement("2025Q1", "2025-04-18 20:00", {"revenue": [200.0, 180.0], "profit": [20.0, 18.0], "eps": [0.2, 0.18], "equity": [505.0, 500.0], "wa_shares": [100.0]}, True, "q1"),
+        cn_announcement("2025Q2", "2025-08-01 19:00", {"revenue": [450.0, 400.0], "profit": [45.0, 40.0], "eps": [0.45, 0.4], "equity": [510.0, 500.0], "wa_shares": [100.0]}, False, "h1"),
+        cn_announcement("2025Q3", "2025-10-17 17:00", {"revenue": [700.0, 650.0], "profit": [70.0, 65.0], "eps": [0.7, 0.65], "equity": [515.0, 500.0], "wa_shares": [100.0]}, False, "q3"),
+        cn_announcement("2025Q4", "2026-01-20 16:00", {**fy, "eps": [0.99, 0.9], "equity": [519.0, 500.0]}, False, "express", provisional=True),
+        cn_announcement("2025Q4", annual_published, fy, False, "annual", correction=True),
+        cn_announcement("2026Q1", "2026-04-17 21:00", {"revenue": [260.0, 200.0], "profit": [26.0, 20.0], "eps": [0.26, 0.2], "equity": [525.0, 520.0], "wa_shares": [100.0]}, True, "q1-2026"),
+    ]
+
+
+def test_express_figures_count_from_the_express_report_and_the_report_replaces_them_from_its_own_time():
+    from valuation_monitor.filings import build_history
+
+    h = build_history(cn_year(), preliminary_kind="express report")
+    # one row per day: the annual report completes the row of the Q1 report published the same evening
+    assert list(h.ttm["published"]) == ["2025-04-18 20:00", "2025-08-01 19:00", "2025-10-17 17:00", "2026-01-20 16:00", "2026-04-17 21:20"]
+    express_row, after = h.ttm_detail[3], h.ttm_detail[4]
+    assert express_row["provisional"] and express_row["eps"][-1].value == pytest.approx(0.29) and express_row["equity"] == 519.0  # the express figures
+    assert after["period_label"] == "2026Q1" and after["eps"][-2].value == pytest.approx(0.30)  # 2025Q4 from the annual report
+    q4 = h.quarters["eps"][pd.Period("2025Q4", "Q")]
+    assert q4.note == "from the report published 2026-04-17 21:20; first published as 0.29 (express report)"
+    assert q4.in_use(pd.Timestamp("2026-03-02")).value == pytest.approx(0.29) and q4.in_use(pd.Timestamp("2026-04-20")) is q4
+    assert not [d for d in h.discrepancies() if "express report" in d]  # replaced: no longer preliminary
+
+    # on a day of its own the annual report adds a record of its own, which is no longer preliminary
+    alone = build_history(cn_year("2026-03-27 18:00"), preliminary_kind="express report")
+    assert list(alone.ttm["published"])[-2:] == ["2026-03-27 18:00", "2026-04-17 21:00"]
+    assert alone.ttm_detail[4]["period_label"] == "2025Q4" and not alone.ttm_detail[4]["provisional"]
+    assert alone.ttm["eps_ttm"].iloc[3] == pytest.approx(0.99) and alone.ttm["eps_ttm"].iloc[4] == pytest.approx(1.0)
+    # before the annual report the express report is preliminary and says so
+    pending = build_history(cn_year()[:4], preliminary_kind="express report")
+    assert any("express report" in d for d in pending.discrepancies())

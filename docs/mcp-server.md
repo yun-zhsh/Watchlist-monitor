@@ -142,13 +142,15 @@ Being honest about the limits is part of the design.
   every claim against the filing link.
 - **Point in time covers data, not corrections, and one case needs care.** Filings and prices are used as they were published. Per-share figures
   and prices before a stock split are converted to the current share basis (shown in the calculation text). A restated figure is not used: the
-  first published value stays, and disagreements between filings are flagged in the reports. The case that needs care: when an official
-  document replaces preliminary figures (Hikvision's annual report after its express report, Samsung's English statements after the earnings call),
+  first published value stays, and disagreements between filings are flagged in the reports. An A-share express report is a record of
+  its own, and its report replaces its figures only from the report's own publication time ("first published as X (express report)"), so
+  those days are answered exactly. The case that needs care: when an official
+  document replaces preliminary figures (Samsung's English statements after the earnings call, SK Hynix's reports after its presentation),
   the record keeps the time the figures first became public, so the question "what was public on day X" has an answer between the first release
   and the official document that this data cannot give exactly. The server does not hide it: for such days the record is marked
   `preliminary`, the link is the document that was public then (for Samsung none is on record), `figures_document` says which later
   document the numbers come from and when it was published, and a warning says the figures can differ slightly (the later document wins in this data;
-  EPS differs by a cent or so). Hikvision's report dates are known; Samsung's upload day is not recorded, so the 60 days after the call count as
+  EPS differs by a cent or so). Samsung's upload day is not recorded, so the 60 days after the call count as
   possibly early. Keeping the preliminary figures as a record of their own until the official document takes effect would remove the difference;
   it is a change to how the history is built and is on the to-do list in [operations.md](operations.md).
 - **Yahoo-only markets can lag.** US, Korean and A-share prices come from one source, whose newest day can arrive about a day late

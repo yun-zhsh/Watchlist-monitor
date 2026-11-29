@@ -60,8 +60,9 @@ the rule says (usually README's ["What it tracks"](../README.md#what-it-tracks) 
   from its own publication time and annotated, and the exact document replaces it from its own time (SK Hynix, Infosys). A few days of
   lower precision are preferred to a delay.
 - **Early and exact figures are strictly point-in-time**: the early figures count from their own publication time, the exact figures of
-  the later document only from its own time, with "first published as" where a figure changes. Some existing layouts still give the
-  exact figures the earlier time until a planned change is merged (the express reports of `cn_report`, the call data of Samsung and
+  the later document only from its own time, with "first published as" where a figure changes (`cn_report`: the express report and
+  its report, paired in `providers/base.py` `early_and_exact`). Some existing layouts still give the
+  exact figures the earlier time until a planned change is merged (the call data of Samsung and
   SK Hynix; see the item on preliminary figures in [docs/operations.md](operations.md) and README's
   ["Planned: optional early time for exact figures"](../README.md#planned-optional-early-time-for-exact-figures)); new layouts follow
   the strict rule.

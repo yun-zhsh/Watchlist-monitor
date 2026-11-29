@@ -160,6 +160,12 @@ stocks:
     sec_exhibit: sap_ifrs   # the 6-K exhibit with SAP's quarterly results and its IFRS statements (press release or quarterly statement)
     filing_format: sap_ifrs   # price in USD per ADS, earnings in EUR (IFRS): converted with the EURUSD rate of each day
     metrics: [pe, pe_non_ifrs, ps, pb]   # PE Non-IFRS on SAP's basic non-IFRS EPS (from continuing operations in 2023 and 2024)
+  - symbol: TOTS3.SA
+    name: TOTVS
+    market: BR   # B3 (Novo Mercado); the statements delivered to CVM (ITR every quarter, DFP for the year), CVM company code 019992
+    filing_format: cvm_statements   # price and financials both in BRL (IFRS); ordinary shares only
+    metrics: [pe, ps, pb]   # no pe_non_gaap: the only adjusted per-share figure, "EPS (LTM)" (since 1Q25), is a trailing-twelve-months figure on period-end shares
+
   - symbol: CTSH
     name: Cognizant Technology Solutions
     market: US
@@ -169,17 +175,37 @@ stocks:
     metrics: [pe, pe_non_gaap, ps, pb]
     eps_basis: { pe_non_gaap: diluted }   # Cognizant discloses no basic Non-GAAP EPS: "Diluted PE Non-GAAP (TTM)"
     non_gaap_changes: [2019-02-06]   # "Non-GAAP diluted EPS" (excluding stock-based compensation) until Q3 2018, "Adjusted Diluted EPS" (including it) from the Q4 2018 release
-
+  - symbol: INFY
+    name: Infosys (ADR)
+    market: US   # NYSE; one ADS = one equity share, so price and EPS need no ADS ratio; a foreign private issuer filing 20-F and 6-K
+    cik: 1067491   # Infosys Limited; fiscal year ends March 31, results every calendar quarter
+    sec_exhibit: infosys_ifrs   # the IFRS USD press release on the results day; the IFRS statements in USD 4-7 days later add the weighted average shares
+    filing_format: infosys_ifrs   # USD, IFRS, basic EPS (two decimals); 1:1 bonus issues in December 2014, June 2015 and September 2018
+    metrics: [pe, ps, pb]   # no pe_non_gaap: the only adjusted EPS was a one-off, for the quarter to December 2025 (Labour Codes provision; see the README)
+    fiscal_year_end: 3   # the fiscal year ends on March 31: the quarter to September 2026 is shown as FY2027Q2
   - symbol: 3697.T
     name: SHIFT
     market: JP   # Tokyo Stock Exchange Prime; Japanese Kessan Tanshin from the company's IR library on Xj-Storage (as filed on TDnet)
     filing_format: jp_tanshin   # JPY, Japanese GAAP, basic EPS; splits 5-for-1 (February 2015) and 15-for-1 (January 2025)
     metrics: [pe, ps, pb]
     fiscal_year_end: 8   # the fiscal year ends on August 31: the quarter to November 2025 is shown as FY2026Q1
+  - symbol: TSM
+    name: Taiwan Semiconductor Manufacturing (ADR)
+    market: US
+    cik: 1046179   # Taiwan Semiconductor Manufacturing Co Ltd; reports under Taiwan-IFRS in NT$, every calendar quarter
+    filing_format: tsmc_release   # the 6-K earnings release (revenue, net income, EPS) and conference slides (equity); the price is USD per ADR (5 common shares), EPS is NT$ per ADR
+    sec_exhibit: tsmc_release   # for the quarters whose slides have no text balance sheet, the equity comes from the consolidated financial statements 6-K (statements.json)
+    metrics: [pe, ps, pb]   # TSMC has never published a Non-GAAP EPS; PB on total equity including non-controlling interests (the slides give no other)
+    eps_basis: { pe: diluted }   # the release gives diluted EPS only: "Diluted PE (TTM)"
   - symbol: 005930.KS
     name: Samsung Electronics
     market: KR   # earnings come from the English consolidated financial statements (K-IFRS) on the Samsung IR website, every quarter
     filing_format: kifrs_statements   # EPS is the basic EPS of common stock (KRW); the Yahoo price is in KRW too, so no FX rate is needed
+    metrics: [pe, ps, pb]
+  - symbol: 000660.KS
+    name: SK Hynix
+    market: KR   # KOSPI; English consolidated financial statements and earnings presentations on the SK Hynix IR website, every quarter
+    filing_format: skhynix_statements   # KRW, K-IFRS; basic EPS of ordinary shares (no preferred shares), no non-GAAP EPS
     metrics: [pe, ps, pb]
   - symbol: 2395.TW
     name: Advantech
@@ -214,10 +240,24 @@ stocks:
     cik: 1549802   # JD.com's SEC Central Index Key
     filing_format: press_release   # the price is in USD per ADS (2 Class A ordinary shares); EPS is in RMB per ADS
     metrics: [pe, pe_non_gaap, ps, pb]
+  - symbol: PDD
+    name: PDD Holdings (ADR)
+    market: US
+    cik: 1737806   # PDD Holdings Inc. (Pinduoduo Inc. until February 2023); results every calendar quarter since its July 2018 IPO
+    filing_format: press_release   # the price is in USD per ADS (4 Class A ordinary shares); EPS is in RMB per ADS
+    metrics: [pe, pe_non_gaap, ps, pb]
+    eps_basis: { pe_non_gaap: diluted }   # a basic Non-GAAP EPS only until the March quarter 2021 release, a diluted one in every release
   - symbol: 0700.HK
     name: Tencent Holdings
     filing_format: highlights
     metrics: [pe, pe_non_ifrs, ps, pb]
+  - symbol: BIDU
+    name: Baidu (ADR)
+    market: US
+    cik: 1329099   # Baidu, Inc.; results every calendar quarter on 6-K
+    filing_format: baidu_release   # the price is in USD per ADS (8 Class A ordinary shares since the 2021 subdivision; 1/10 share before); EPS is in RMB per ADS
+    metrics: [pe, pe_non_gaap, ps, pb]   # PE on basic EPS per ADS; Baidu discloses no basic Non-GAAP EPS, so its PE Non-GAAP uses the disclosed diluted one
+    eps_basis: { pe_non_gaap: diluted }   # no non_gaap_changes: one series across the definition changes of 2018 and 2019, the older figures carry a note
   - symbol: 0696.HK
     name: TravelSky Technology
     filing_format: travelsky_statements   # RMB; H shares in HKD; basic EPS (equal to diluted); never a Non-IFRS EPS, so no pe_non_ifrs
@@ -248,47 +288,6 @@ stocks:
     metrics: [pe, ps, pb]
   - symbol: 601009.SS
     name: Bank of Nanjing
-    hidden: true
     market: CN   # Shanghai; Chinese periodic reports and express reports on CNINFO. A commercial bank
     filing_format: cn_report   # RMB; revenue is the operating income (net interest income included); PB uses the equity of the ordinary shareholders (without preference shares and perpetual bonds)
     metrics: [pe, ps, pb]
-  - symbol: TSM
-    name: Taiwan Semiconductor Manufacturing (ADR)
-    market: US
-    cik: 1046179   # Taiwan Semiconductor Manufacturing Co Ltd; reports under Taiwan-IFRS in NT$, every calendar quarter
-    filing_format: tsmc_release   # the 6-K earnings release (revenue, net income, EPS) and conference slides (equity); the price is USD per ADR (5 common shares), EPS is NT$ per ADR
-    sec_exhibit: tsmc_release   # for the quarters whose slides have no text balance sheet, the equity comes from the consolidated financial statements 6-K (statements.json)
-    metrics: [pe, ps, pb]   # TSMC has never published a Non-GAAP EPS; PB on total equity including non-controlling interests (the slides give no other)
-    eps_basis: { pe: diluted }   # the release gives diluted EPS only: "Diluted PE (TTM)"
-  - symbol: INFY
-    name: Infosys (ADR)
-    market: US   # NYSE; one ADS = one equity share, so price and EPS need no ADS ratio; a foreign private issuer filing 20-F and 6-K
-    cik: 1067491   # Infosys Limited; fiscal year ends March 31, results every calendar quarter
-    sec_exhibit: infosys_ifrs   # the IFRS USD press release on the results day; the IFRS statements in USD 4-7 days later add the weighted average shares
-    filing_format: infosys_ifrs   # USD, IFRS, basic EPS (two decimals); 1:1 bonus issues in December 2014, June 2015 and September 2018
-    metrics: [pe, ps, pb]   # no pe_non_gaap: the only adjusted EPS was a one-off, for the quarter to December 2025 (Labour Codes provision; see the README)
-    fiscal_year_end: 3   # the fiscal year ends on March 31: the quarter to September 2026 is shown as FY2027Q2
-  - symbol: BIDU
-    name: Baidu (ADR)
-    market: US
-    cik: 1329099   # Baidu, Inc.; results every calendar quarter on 6-K
-    filing_format: baidu_release   # the price is in USD per ADS (8 Class A ordinary shares since the 2021 subdivision; 1/10 share before); EPS is in RMB per ADS
-    metrics: [pe, pe_non_gaap, ps, pb]   # PE on basic EPS per ADS; Baidu discloses no basic Non-GAAP EPS, so its PE Non-GAAP uses the disclosed diluted one
-    eps_basis: { pe_non_gaap: diluted }   # no non_gaap_changes: one series across the definition changes of 2018 and 2019, the older figures carry a note
-  - symbol: PDD
-    name: PDD Holdings (ADR)
-    market: US
-    cik: 1737806   # PDD Holdings Inc. (Pinduoduo Inc. until February 2023); results every calendar quarter since its July 2018 IPO
-    filing_format: press_release   # the price is in USD per ADS (4 Class A ordinary shares); EPS is in RMB per ADS
-    metrics: [pe, pe_non_gaap, ps, pb]
-    eps_basis: { pe_non_gaap: diluted }   # a basic Non-GAAP EPS only until the March quarter 2021 release, a diluted one in every release
-  - symbol: 000660.KS
-    name: SK Hynix
-    market: KR   # KOSPI; English consolidated financial statements and earnings presentations on the SK Hynix IR website, every quarter
-    filing_format: skhynix_statements   # KRW, K-IFRS; basic EPS of ordinary shares (no preferred shares), no non-GAAP EPS
-    metrics: [pe, ps, pb]
-  - symbol: TOTS3.SA
-    name: TOTVS
-    market: BR   # B3 (Novo Mercado); the statements delivered to CVM (ITR every quarter, DFP for the year), CVM company code 019992
-    filing_format: cvm_statements   # price and financials both in BRL (IFRS); ordinary shares only
-    metrics: [pe, ps, pb]   # no pe_non_gaap: the only adjusted per-share figure, "EPS (LTM)" (since 1Q25), is a trailing-twelve-months figure on period-end shares

@@ -19,6 +19,7 @@ import pandas as pd
 from valuation_monitor.db import FINAL_COLUMNS, Database, stored_text
 from valuation_monitor.filings import (
     PARSER_VERSIONS,
+    PRELIMINARY_KINDS,
     PROVISIONAL_FORMAT_NOTES,
     SUPPLEMENT_PARSER_VERSION,
     SUPPLEMENT_TABLE,
@@ -239,7 +240,7 @@ def as_saved(announcement: Announcement, parser_version: int, market: Market) ->
     return stored
 
 
-REPARSE_WHEN_TIME_CHANGES = {"skhynix_statements", "cn_report"}  # layouts whose saved parse results are redone when the provider gives a filing another publication time, status or note (SK Hynix: call times listed later; A-shares: an express report saved after its annual report was parsed, which gives the annual report the express report's time)
+REPARSE_WHEN_TIME_CHANGES = {"skhynix_statements", "cn_report"}  # layouts whose saved parse results are redone when the provider gives a filing another publication time, status or note (SK Hynix: call times listed later; A-shares: an express report saved after its report was parsed, which makes the report a correction of it)
 
 
 class EarningsStore:
@@ -286,7 +287,7 @@ class EarningsStore:
         for f in filings:
             try:
                 kept = saved.get(f.url)
-                if fmt in REPARSE_WHEN_TIME_CHANGES and kept is not None and (kept.published, kept.provisional, kept.note) != (pd.Timestamp(f.published).floor("min"), f.provisional, f.note):
+                if fmt in REPARSE_WHEN_TIME_CHANGES and kept is not None and (kept.published, kept.provisional, kept.correction, kept.note) != (pd.Timestamp(f.published).floor("min"), f.provisional, f.correction, f.note):
                     kept = None  # the same document with another publication time (saved to the minute) or status, e.g. a call time learnt later: parsed again
                 parsed.append(kept or as_saved(parse_announcement(f, fmt, market, non_gaap), version, market))
             except Exception as e:
@@ -295,7 +296,7 @@ class EarningsStore:
                 print(f"{symbol}: cannot parse the provisional data {f.url} ({e}); waiting for the official report", file=sys.stderr)
         if not parsed:  # (otherwise the history fails on the EPS currency of no filing)
             raise ValueError(f"No filing is available for {symbol}: none is saved and none could be downloaded or read (see the ERROR lines above)")
-        history = build_history(adjust_for_splits(parsed, splits), splits, non_gaap_changes, fiscal_year_end)
+        history = build_history(adjust_for_splits(parsed, splits), splits, non_gaap_changes, fiscal_year_end, PRELIMINARY_KINDS.get(fmt, ""))
         history.provisional_note = PROVISIONAL_FORMAT_NOTES.get(fmt, "")
 
         if not self.db.readonly:  # the saved frames are a cache of what was just computed; a read-only database (the MCP server) keeps its copy as it is

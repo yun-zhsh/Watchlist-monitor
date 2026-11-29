@@ -14,9 +14,10 @@ Publication time:
     migrated in September 2020, so their upload time is meaningless and is not used.
 
 Express reports: the annual express report comes out before the annual report (January-February) and is the first time
-the full-year results are public. Once the annual report is out, its exact numbers replace the express numbers, but the
-publication time stays that of the express report (the market first saw the full-year results that day); where the
-two differ, the annual report wins.
+the full-year results are public (some companies publish half-year express reports too). Strictly point in time, the
+express report is a provisional record from its own publication time, and the report's exact numbers replace its numbers
+only from the report's own publication time on, each changed number noting what the express report gave (see
+base.early_and_exact and filings.build_history).
 
 The Chinese-language patterns that recognise the titles and the text are in cn_patterns.py.
 """
@@ -36,7 +37,7 @@ from pypdf import PdfReader, PdfWriter
 
 from valuation_monitor import cn_patterns as cn
 from valuation_monitor.cn_report import page_texts
-from valuation_monitor.providers.base import Filing, Release, save_index
+from valuation_monitor.providers.base import Filing, Release, early_and_exact, save_index
 from valuation_monitor.providers.http import HttpClient
 
 BASE = "https://www.cninfo.com.cn"
@@ -48,6 +49,7 @@ REQUEST_INTERVAL = 0.5
 UPLOAD_TIME_BASIS = "PDF upload time"
 LISTING_DATE_BASIS = "CNINFO listing date (date only; filings made after the close are listed at 00:00 of the next day)"
 KIND_TITLES = {1: "Q1 report", 2: "H1 report", 3: "Q3 report", 4: "annual report"}
+EXPRESS_KIND = "express report"  # what the provisional record of an express report is called where a report's figures replace it
 
 
 def classify(title: str) -> tuple[str, int, int] | None:
@@ -127,7 +129,8 @@ class CninfoProvider:
         self.archive_dir = Path(archive_dir)
 
     def results_announcements(self, symbol: str, since: datetime) -> list[Filing]:
-        """Periodic reports published since `since`, plus the express reports whose annual report is not out yet, oldest first."""
+        """Periodic reports and express reports published since `since`, oldest first: an express report is a provisional record, and a
+        report published after its express report a correction of it (see base.early_and_exact)."""
         folder = self.archive_dir / symbol.upper()
         index_path = folder / "index.json"
         index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else []
@@ -142,52 +145,31 @@ class CninfoProvider:
             index.sort(key=lambda e: (e["published"], e["id"]))
             save_index(index_path, index)
 
-        reports = {(e["year"], e["quarter"]): e for e in index if e["kind"] == "report"}
         since_ts = pd.Timestamp(since)
-        filings = []
+        filings: dict[tuple[str, int, int], Filing] = {}
         for e in index:
-            key = (e["year"], e["quarter"])
-            if e["kind"] == "express" and key in reports:
-                continue  # the official report is out, so the express report is superseded
-            published, note = pd.Timestamp(e["published"]), ""
-            if e["kind"] == "report":
-                express = next((x for x in index if x["kind"] == "express" and (x["year"], x["quarter"]) == key), None)
-                if express is not None and pd.Timestamp(express["published"]) < published:
-                    # The numbers were first public on the express date; the annual report's exact numbers replace the express numbers but keep the express publication time
-                    note = (
-                        f"Numbers from the {e['title']} (published {published:%Y-%m-%d %H:%M}); publication time kept from the express report "
-                        f"({pd.Timestamp(express['published']):%Y-%m-%d %H:%M}); where the express numbers differ, the annual report wins"
-                    )
-                    published = pd.Timestamp(express["published"])
-            if published < since_ts:
+            if pd.Timestamp(e["published"]) < since_ts:
                 continue
-            filings.append(
-                Filing(
-                    title=e["title"],
-                    published=published,
-                    url=e["url"],
-                    content=(folder / e["file"]).read_bytes(),
-                    provisional=e["kind"] == "express",
-                    note=note,
-                )
+            filings[(e["kind"], e["year"], e["quarter"])] = Filing(
+                title=e["title"],
+                published=pd.Timestamp(e["published"]),
+                url=e["url"],
+                content=(folder / e["file"]).read_bytes(),
+                provisional=e["kind"] == "express",
             )
-        return sorted(filings, key=lambda f: f.published)
+        out = []
+        for (kind, year, quarter), f in filings.items():
+            express = filings.get(("express", year, quarter))
+            if kind == "report" and express is not None:
+                out += early_and_exact(express, f, EXPRESS_KIND)  # the express report from its own time, the report's exact figures from the report's
+            elif kind == "report" or ("report", year, quarter) not in filings:
+                out.append(f)
+        return sorted(out, key=lambda f: f.published)
 
     def release_info(self, symbol: str) -> dict[str, Release]:
-        """For each periodic report that replaced an earlier express report: what was public first and when the report itself came out (url -> Release).
-
-        Reads only the saved index; nothing is fetched or written.
-        """
-        index_path = self.archive_dir / symbol.upper() / "index.json"
-        index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else []
-        out = {}
-        for e in index:
-            if e["kind"] != "report":
-                continue
-            express = next((x for x in index if x["kind"] == "express" and (x["year"], x["quarter"]) == (e["year"], e["quarter"])), None)
-            if express is not None and pd.Timestamp(express["published"]) < pd.Timestamp(e["published"]):
-                out[e["url"]] = Release(pd.Timestamp(express["published"]), "express report", express["url"], pd.Timestamp(e["published"]), pd.Timestamp(e["published"]))
-        return out
+        """No figures come from a document published after its record: an express report and its report are records of their own
+        (see early_and_exact), so this is always empty."""
+        return {}
 
     def _org_id(self, code: str) -> str:
         for item in self.http.post_json(f"{BASE}/new/information/topSearch/query", {"keyWord": code, "maxNum": 10}):

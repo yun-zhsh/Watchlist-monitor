@@ -8,6 +8,7 @@ import errno
 import pathlib
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from valuation_monitor.mcp_server import open_service
@@ -90,16 +91,38 @@ def test_every_metric_of_every_stock_can_be_asked_for(real_service):
             assert result["sources"]["earnings_record"]["filing_url"], (stock.symbol, key)
 
 
-def test_hikvision_before_its_annual_report_links_to_the_express_report(real_service):
-    """The 2025 annual report came out on 2026-04-17; its figures replaced the express report of 2026-01-20 but kept that time."""
+def test_hikvision_before_its_annual_report_uses_the_express_report_and_after_it_the_annual_report(real_service):
+    """Strict point in time: the 2025 express report (2026-01-20) is a record of its own until the annual report (2026-04-17) replaces its
+    figures from the annual report's own time, completing the record of the Q1 report published the same evening."""
     result = real_service.valuation("002415.SZ", "pe", 5, "2026-03-02")
     record = result["sources"]["earnings_record"]
-    assert record["period"] == "2025Q4" and record["preliminary"] is True
-    assert record["first_release"]["kind"] == "express report" and record["filing_url"] == record["first_release"]["url"]
-    assert record["figures_document"]["published"] == "2026-04-17 21:20" and record["figures_document"]["public_on_as_of"] is False
-    assert any("may not have been public in their final form" in w for w in result["warnings"])
+    assert record["period"] == "2025Q4" and record["preliminary"] is True and record["published"] == "2026-01-20 16:23"
+    assert record["filing_url"] == "https://static.cninfo.com.cn/finalpage/2026-01-21/1224941153.PDF" and "figures_document" not in record  # the express report itself
+    assert any("preliminary" in w for w in result["warnings"]) and not [w for w in result["warnings"] if "final form" in w]
+    q4 = next(c for c in result["sources"]["components"] if c["period"] == "2025Q4")
+    assert q4["value"] == 0.531 and q4["first_published"] == "2026-01-20 16:23" and q4["filing_url"].endswith("1224941153.PDF")  # as cited on that day
     after = real_service.valuation("002415.SZ", "pe", 5, "2026-04-20")
-    assert after["sources"]["earnings_record"]["period"] == "2026Q1" and not [w for w in after["warnings"] if "final form" in w]
+    assert after["sources"]["earnings_record"]["period"] == "2026Q1" and after["sources"]["earnings_record"]["preliminary"] is False
+    q4 = next(c for c in after["sources"]["components"] if c["period"] == "2025Q4")
+    assert q4["value"] == 0.532 and q4["first_published"] == "2026-04-17 21:20" and q4["note"] == "from the report published 2026-04-17 21:20; first published as 0.531 (express report)"
+    assert not [w for w in after["warnings"] if "final form" in w or "preliminary" in w]
+
+
+def test_a_share_answers_in_an_express_window_cite_nothing_published_later(real_service):
+    """On every day between an A-share express report and its report, every source the answer cites was published by that day."""
+    for stock in real_service.config.stocks:
+        if stock.market != "CN" or stock.symbol not in saved_symbols(real_service):
+            continue
+        earnings = real_service._load(stock).data.earnings
+        corrected = {a.period: a for a in earnings.announcements if a.correction}
+        for express in (a for a in earnings.announcements if a.provisional and a.period in corrected):
+            day = express.available + (corrected[express.period].available - express.available) / 2
+            result = real_service.valuation(stock.symbol, "pe", 5, f"{day:%Y-%m-%d}")
+            cutoff = pd.Timestamp(result["value_day"]) + pd.Timedelta(days=1)
+            record = result["sources"]["earnings_record"]
+            assert pd.Timestamp(record["published"]) < cutoff, (stock.symbol, express.period)
+            for c in result["sources"]["components"]:
+                assert pd.Timestamp(c["first_published"]) < cutoff, (stock.symbol, express.period, c)
 
 
 def test_samsung_within_the_statements_lag_is_marked_possibly_preliminary(real_service):
@@ -123,11 +146,8 @@ def test_providers_report_what_was_public_first(tmp_path):
     (cn / "index.json").write_text(json.dumps([
         {"id": "1", "kind": "express", "year": 2025, "quarter": 4, "title": "2025 annual express report", "published": "2026-01-20T16:23:03", "url": "https://x/express.pdf", "file": "a.pdf"},
         {"id": "2", "kind": "report", "year": 2025, "quarter": 4, "title": "2025 annual report", "published": "2026-04-17T21:20:29", "url": "https://x/annual.pdf", "file": "b.pdf"},
-        {"id": "3", "kind": "report", "year": 2025, "quarter": 3, "title": "2025 Q3 report", "published": "2025-10-17T17:52:07", "url": "https://x/q3.pdf", "file": "c.pdf"},
     ]))
-    info = CninfoProvider(None, tmp_path / "filings").release_info("000001.SZ")
-    assert list(info) == ["https://x/annual.pdf"]  # the quarterly report had no express report before it
-    assert info["https://x/annual.pdf"].first_url == "https://x/express.pdf" and str(info["https://x/annual.pdf"].public_by) == "2026-04-17 21:20:29"
+    assert CninfoProvider(None, tmp_path / "filings").release_info("000001.SZ") == {}  # the express report is a record of its own: nothing is early
 
     kr = tmp_path / "filings" / "005930.KS"
     kr.mkdir(parents=True)

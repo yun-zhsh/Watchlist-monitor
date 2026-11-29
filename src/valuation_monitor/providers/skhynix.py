@@ -224,6 +224,7 @@ class SkHynixIrProvider:
         self._mirrored: list[dict] | None = None  # the mirror's index, read once per update
         self._dart_failed = False  # a DART request failed in this update: no more are made until the next one
         self._without_key: list[str] = []  # the quarters whose DART filing time could not be looked up for want of a key, in this update
+        self._unreadable: set[tuple[int, int]] = set()  # the quarters whose presentation the parser does not read, found in this update
         self.now = pd.Timestamp.now  # (Korea time is not needed: it only bounds how long a report waits for its DART filing)
 
     def _index(self, symbol: str) -> tuple[Path, list[dict]]:
@@ -251,6 +252,7 @@ class SkHynixIrProvider:
         self._mirrored = None
         self._dart_failed = False
         self._without_key = []
+        self._unreadable = set()
         failed: list[str] = []
         try:
             self._fetch_new(symbol, since, folder, index, failed)
@@ -358,11 +360,13 @@ class SkHynixIrProvider:
             entry = {"year": year, "quarter": quarter, "published": stamp, "time_note": time_note, "presentation": call["presentation"]}
             report, presentation = saved.get((year, quarter, "report")), saved.get((year, quarter, "presentation"))
             scanned = report is None and presentation is not None and not presentation.get("provisional")  # the report was a scanned image
-            if presentation is None and not (report or {}).get("presentation_unreadable"):
+            unreadable = bool((report or {}).get("presentation_unreadable"))
+            if presentation is None and not unreadable:
                 self._step(symbol, folder, year, quarter, "presentation", saved, store, failed,
-                                 lambda: self._fetch_presentation(symbol, folder, entry, report))
+                           lambda: self._fetch_presentation(symbol, folder, entry, report, reports.get((year, quarter)) is not None))
+                unreadable = (year, quarter) in self._unreadable
             presentation = saved.get((year, quarter, "presentation"))
-            if report is None and not scanned and reports.get((year, quarter)) is not None and (presentation is not None or call["presentation"] is None):
+            if report is None and not scanned and reports.get((year, quarter)) is not None and (presentation is not None or unreadable):
                 # (a report waits while its presentation could not be fetched: an ERROR above, tried again on the next update)
                 self._step(symbol, folder, year, quarter, "report", saved, store, failed,
                                  lambda: self._fetch_report(symbol, folder, entry, reports[(year, quarter)], saved))
@@ -395,17 +399,24 @@ class SkHynixIrProvider:
             if failed is not None and period not in failed:
                 failed.append(period)
 
-    def _fetch_presentation(self, symbol: str, folder: Path, entry: dict, report: dict | None) -> dict | None:
+    def _fetch_presentation(self, symbol: str, folder: Path, entry: dict, report: dict | None, report_listed: bool) -> dict | None:
         """Download the quarter's presentation and save its excerpt; returns its index entry. Provisional while the quarter has no report.
 
-        When the quarter has a report already and its presentation is missing or in a layout the parser does not read, the report is marked
-        (presentation_unreadable): it keeps the time of the call, and the presentation is not tried again."""
+        When the quarter has a report (saved, or listed on the website) and its presentation is missing or in a layout the parser does not
+        read, the quarter is noted in self._unreadable and the report marked (presentation_unreadable): it keeps the time of the call, and the
+        presentation is not tried again. Without a report that is an error: the quarter would have nothing to read."""
         year, quarter = entry["year"], entry["quarter"]
         title = f"SK Hynix {year} Q{quarter}"
-        if entry["presentation"] is None:
+
+        def unreadable(why: str) -> None:
+            self._unreadable.add((year, quarter))
             if report is not None:
                 report["presentation_unreadable"] = True
-                print(f"{symbol}: {year}Q{quarter} has no earnings presentation on the IR website; its report keeps the time of the call", file=sys.stderr)
+            print(f"{symbol}: {year}Q{quarter} {why}; its report keeps the time of the call", file=sys.stderr)
+
+        if entry["presentation"] is None:
+            if report is not None or report_listed:
+                unreadable("has no earnings presentation on the IR website")
             return None
         pdf = self.http.get_bytes(entry["presentation"], cache=False)
         texts = page_texts(pdf)
@@ -413,10 +424,9 @@ class SkHynixIrProvider:
             pages = deck_pages(texts)
             parse_deck_texts(title, [texts[i] for i in pages])
         except ValueError as e:
-            if report is None:
+            if report is None and not report_listed:
                 raise
-            report["presentation_unreadable"] = True
-            print(f"{symbol}: {year}Q{quarter} earnings presentation cannot be read ({e}); its report keeps the time of the call", file=sys.stderr)
+            unreadable(f"earnings presentation cannot be read ({e})")
             return None
         name = f"{year}Q{quarter}_presentation.pdf"
         folder.mkdir(parents=True, exist_ok=True)

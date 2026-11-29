@@ -1019,7 +1019,8 @@ def build_history(
                     elif earlier:
                         continue
                 old = quarters[series].get(c.period)
-                if old is not None and abs(old.value - value) <= 1e-9 * max(1.0, abs(value)):
+                same_basis = series not in SHARE_COUNTS or shares_basis.get(c.period, "") == c.shares_basis  # (a full-year figure is another figure than the quarter's)
+                if old is not None and abs(old.value - value) <= 1e-9 * max(1.0, abs(value)) and same_basis:
                     continue
                 if late:  # a restated filing (TOTVS's 2020 and 2021 ITRs, delivered again in 2022 with the same figures) that repeats every figure adds nothing
                     raise ValueError(f"{c.url}: a correction published after a later quarter of the same fiscal year is not supported")

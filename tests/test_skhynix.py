@@ -12,7 +12,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, StreamObject
 
 from valuation_monitor.config import parse_config
-from valuation_monitor.filings import Announcement, PARSER_VERSIONS, parse_announcement
+from valuation_monitor.filings import PARSER_VERSIONS, PRELIMINARY_KINDS, Announcement, parse_announcement
 from valuation_monitor.market_calendar import KR, get_market
 from valuation_monitor.providers.base import Filing
 from valuation_monitor.providers.dart import DartError, DartFiling
@@ -436,6 +436,11 @@ def test_a_presentation_the_parser_cannot_read_leaves_the_report_at_the_call_tim
     http.requests.clear()
     provider.results_announcements("000660.KS", SINCE)
     assert http.requests == []  # not tried again
+    # the same quarter fetched from scratch: the report is saved all the same, and that is not an error
+    fresh = SkHynixIrProvider(FakeHttp(calls, reports, files), tmp_path / "fresh", tmp_path / "no-list.csv", dart=dart)
+    assert [(f.title, f.published) for f in fresh.results_announcements("000660.KS", SINCE)] == [("SK Hynix 2015 Q4 consolidated financial statements", pd.Timestamp("2016-01-26 15:30"))]
+    assert "ERROR" not in capsys.readouterr().err
+    assert json.loads((tmp_path / "fresh" / "000660.KS" / "index.json").read_text(encoding="utf-8"))[0]["presentation_unreadable"]
 
 
 def test_a_failing_document_is_an_error_for_its_quarter_only(tmp_path, capsys):
@@ -558,3 +563,51 @@ def test_saved_scanned_quarters_come_from_the_presentations():
     index = json.loads((FOLDER / "index.json").read_text(encoding="utf-8"))
     permanent = {(e["year"], e["quarter"]) for e in index if e["kind"] == "presentation" and not e.get("provisional")}
     assert {(2015, 1), (2016, 3), (2016, 4), (2017, 1), (2017, 2), (2018, 1), (2019, 1)} <= permanent
+
+
+# --- the presentation and the report in the history (filings.build_history) ---
+
+
+def hynix(period, published, quarterly, values, provisional=False, correction=False, basis=""):
+    return Announcement(pd.Period(period, freq="Q"), pd.Timestamp(published), f"https://cdn.example/{period}-{published[:10]}", "KRW", quarterly, values, "KR",
+                        provisional, basis, correction=correction)
+
+
+def test_a_fourth_quarter_report_after_its_presentation_counts_from_its_own_time():
+    from valuation_monitor.filings import build_history
+
+    quarter = lambda p, d, eps, eq: hynix(p, d, True, {"revenue": [100.0, 90.0], "profit": [7.0, 6.0], "eps": [10.0, 9.0], "wa_shares": [0.7, 0.7], "equity": [eq, 800.0]})  # noqa: E731
+    parsed = [
+        quarter("2022Q1", "2022-04-27 09:00", 10.0, 900.0), quarter("2022Q2", "2022-07-27 09:00", 10.0, 950.0), quarter("2022Q3", "2022-10-26 09:00", 10.0, 1000.0),
+        # the presentation: the quarter's own figures, no equity (as SK Hynix's 2022 Q4 one)
+        hynix("2022Q4", "2023-02-01 09:00", True, {"revenue": [101.0], "profit": [7.1], "eps": [10.2], "wa_shares": [0.7]}, provisional=True),
+        # the audit report from the DART filing time: the full year, with the full-year shares
+        hynix("2022Q4", "2023-03-10 17:34", False, {"revenue": [400.0, 360.0], "profit": [28.4, 24.0], "eps": [40.6, 36.0], "wa_shares": [0.7, 0.7], "equity": [1100.0, 800.0]},
+              correction=True, basis="full year"),
+    ]
+    history = build_history(parsed, preliminary_kind=PRELIMINARY_KINDS["skhynix_statements"])
+    rows = history.ttm.set_index("published")
+    early, exact = rows.loc["2023-02-01 09:00"], rows.loc["2023-03-10 17:34"]
+    assert early["eps_ttm"] == 40.2 and early["equity"] == 1000.0  # the 2022 Q3 equity until the report gives the Q4 one
+    assert exact["eps_ttm"] == 40.6 and exact["equity"] == 1100.0 and exact["available_date"] == pd.Timestamp("2023-03-11")
+    early_detail = next(d for d in history.ttm_detail if d["published"] == "2023-02-01 09:00")
+    assert early_detail["provisional"] and early_detail["equity_note"].startswith("equity at the end of 2022Q3: the 2022Q4 preliminary filing does not give it")
+    exact_detail = next(d for d in history.ttm_detail if d["published"] == "2023-03-10 17:34")
+    assert not exact_detail["provisional"] and exact_detail["shares_basis"] == "full year" and exact_detail["shares_source"] == "derived"
+    q4 = history.quarters["eps"][pd.Period("2022Q4", freq="Q")]
+    assert q4.value == pytest.approx(10.6) and q4.note == "from the report published 2023-03-10 17:34; first published as 10.2 (earnings presentation)"
+    assert q4.in_use(pd.Timestamp("2023-03-10")).value == 10.2
+
+
+def test_a_report_published_after_a_later_quarter_of_its_year_is_refused():
+    """Never the case with the DART filing times (every Korean report is filed before the next call); kept as an error rather than guessed."""
+    from valuation_monitor.filings import build_history
+
+    values = {"revenue": [100.0, 90.0], "profit": [7.0, 6.0], "eps": [10.0, 9.0], "equity": [900.0, 800.0]}
+    parsed = [
+        hynix("2024Q1", "2024-04-25 09:00", True, values, provisional=True),
+        hynix("2024Q2", "2024-07-25 09:00", True, values),
+        hynix("2024Q1", "2024-08-08 16:00", True, {**values, "eps": [10.5, 9.0]}, correction=True),
+    ]
+    with pytest.raises(ValueError, match="a correction published after a later quarter of the same fiscal year is not supported"):
+        build_history(parsed, preliminary_kind=PRELIMINARY_KINDS["skhynix_statements"])

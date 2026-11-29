@@ -110,19 +110,26 @@ def test_hikvision_before_its_annual_report_uses_the_express_report_and_after_it
 
 def test_a_share_answers_in_an_express_window_cite_nothing_published_later(real_service):
     """On every day between an A-share express report and its report, every source the answer cites was published by that day."""
+    checked = 0
     for stock in real_service.config.stocks:
         if stock.market != "CN" or stock.symbol not in saved_symbols(real_service):
             continue
-        earnings = real_service._load(stock).data.earnings
+        loaded = real_service._load(stock)
+        earnings = loaded.data.earnings
+        first_price = min(d.index[0] for d in loaded.details.values())
         corrected = {a.period: a for a in earnings.announcements if a.correction}
         for express in (a for a in earnings.announcements if a.provisional and a.period in corrected):
             day = express.available + (corrected[express.period].available - express.available) / 2
+            if day < first_price:
+                continue  # before the first saved price there is no value to ask about
+            checked += 1
             result = real_service.valuation(stock.symbol, "pe", 5, f"{day:%Y-%m-%d}")
             cutoff = pd.Timestamp(result["value_day"]) + pd.Timedelta(days=1)
             record = result["sources"]["earnings_record"]
             assert pd.Timestamp(record["published"]) < cutoff, (stock.symbol, express.period)
             for c in result["sources"]["components"]:
                 assert pd.Timestamp(c["first_published"]) < cutoff, (stock.symbol, express.period, c)
+    assert checked or not any(s.market == "CN" and s.symbol in saved_symbols(real_service) for s in real_service.config.stocks)
 
 
 def test_samsung_within_the_statements_lag_is_marked_possibly_preliminary(real_service):

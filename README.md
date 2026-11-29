@@ -817,6 +817,15 @@ change of the Korean source, a check of the A-share bonus share history, the PS 
 returns the saved prices with their sources. The complete specification, the plan and the open questions are in
 [docs/price-sources.md](docs/price-sources.md).
 
+## Planned: optional early time for exact figures
+
+A setting, not built yet, to let the user choose whether the exact figures of a later document (an annual report after an express report,
+a reviewed report after an earnings presentation, the statements after a preliminary release) may keep the earlier document's publication
+time: a slight look-ahead in exchange for exact figures earlier. The default, and the target of the code, is strict point-in-time: the early
+figures from their own publication time, the exact ones only from theirs. Some layouts do not follow it yet (see
+[docs/adding-a-stock.md](docs/adding-a-stock.md) and the item on preliminary figures in [docs/operations.md](docs/operations.md)). The
+maintainer decides before it is built.
+
 ## To do
 
 Low priority, to be done when needed:

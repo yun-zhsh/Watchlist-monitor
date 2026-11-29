@@ -878,6 +878,7 @@ def build_history(
     supplements = sorted((a for a in parsed if a.supplement), key=lambda x: (x.available, x.published))
     corrections = sorted((a for a in parsed if a.correction and not a.supplement), key=lambda x: (x.available, x.published))
     parsed = [a for a in parsed if not a.supplement and not a.correction]
+    replaced = {c.period for c in corrections}  # periods whose filing a correction replaces
     announcements: dict[pd.Period, Announcement] = {}
     for a in sorted(parsed, key=lambda x: x.available):
         announcements.setdefault(a.period, a)  # for duplicate filings of the same reporting period only the earliest is taken
@@ -898,6 +899,8 @@ def build_history(
     first_definition: dict[pd.Period, int] = {}
 
     def record(series: str, period: pd.Period, value: float, a: Announcement, derived: bool) -> None:
+        if a.provisional and a.period in replaced and period != a.period and period in quarters[series]:
+            return  # a replaced provisional filing (an express report) does not confirm earlier periods: its definitions may differ (Glodon's revenue)
         factor = (a.per_share_factors[1] if period == a.period - 4 else a.per_share_factors[0]) if series in PER_SHARE else 1.0
         if series == "non_ifrs_eps" and changes:
             if derived:
@@ -1065,7 +1068,8 @@ def build_history(
                     touched.append((period, value))
             if series in FLOWS:
                 _derive_from_ytd(series, quarters[series], ytd[series], a, record, step, fiscal_year_end)
-                _cross_check_ytd(quarters[series], touched, a, step, fiscal_year_end)
+                if not (a.provisional and a.period in replaced):  # see record
+                    _cross_check_ytd(quarters[series], touched, a, step, fiscal_year_end)
 
         processed.append(a.period)
         row, detail = row_of(a)

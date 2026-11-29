@@ -25,6 +25,7 @@
 
 ## Workflow notes
 
+- Before adding a stock, a market or a data source, read and follow [docs/adding-a-stock.md](docs/adding-a-stock.md).
 - All saved data except the original filings lives in the SQLite database `data/valuation.db` (see `db.py`). Write only what changed, never rebuild or vacuum the file, and do not commit it from a local run: only the scheduled workflow does.
 - Run the tests with `.venv/bin/pytest` (offline).
 - Bump the layout's number in `PARSER_VERSIONS` (`filings.py`) whenever parsing rules or output text of a parser change.

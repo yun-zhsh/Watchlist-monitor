@@ -144,45 +144,154 @@ def parse_kifrs(title: str, soi: bytes, bs: bytes, note: bytes | None = None) ->
     return Parsed("KRW", values, pd.Period(year=year, quarter=quarter, freq="Q"), quarterly=quarter != 4)
 
 
-# Earnings Call material, layout since 2026: three columns: same quarter last year, previous quarter, this quarter
-DECK_PCT_COLUMNS = r"(?P<a>[\d.]+) [\d.]+% (?P<b>[\d.]+) [\d.]+% (?P<c>[\d.]+) [\d.]+%"
-DECK_SALES_RE = re.compile(rf"\bSales {DECK_PCT_COLUMNS}")
-DECK_PROFIT_RE = re.compile(rf"Profit ?attributable to owners of the parent {DECK_PCT_COLUMNS}")
-DECK_EPS_RE = re.compile(r"EPS ?\(KRW\) ?※ ?Common stock (?P<a>[\d,]+) (?P<b>[\d,]+) (?P<c>[\d,]+)")
-DECK_EQUITY_RE = re.compile(r"Shareholder equity (?P<a>[\d,]+\.\d) (?P<b>[\d,]+\.\d) (?P<c>[\d,]+\.\d)")
-# The Q4 material has two more full-year columns: same quarter last year, previous quarter, this quarter, last full year, this full year (only revenue and net profit carry a "share %")
-FY_PCT = r"(?P<q4y>[\d.]+) (?P<q3>[\d.]+) [\d.]+% (?P<q4>[\d.]+) [\d.]+% (?P<fy0>[\d.]+) [\d.]+% (?P<fy1>[\d.]+) [\d.]+%"
-DECK_FY_SALES_RE = re.compile(rf"\bSales {FY_PCT}")
-DECK_FY_PROFIT_RE = re.compile(rf"Profit ?attributable to owners of the parent {FY_PCT}")
-DECK_FY_EPS_RE = re.compile(
-    r"(?:EPS ?\(KRW\) ?※ ?Common stock|Earnings per share ?\(KRW\)) (?P<q4y>[\d,]+) (?P<q3>[\d,]+) (?P<q4>[\d,]+) (?P<fy0>[\d,]+) (?P<fy1>[\d,]+)"
-)
+# The earnings call presentation ("Earnings Release" deck), read from 2018 on (the decks of earlier years are not read: those quarters keep the
+# rule of the time of the call for the English statements, the maintainer's decision). Its layouts differ:
+#   - 2018 to 2022: the income statement table is extracted as all its numbers first, row by row, and the row labels after them, so the rows are read
+#     by their position (sales, cost of sales, gross profit, SG&A, R&D, operating profit, three non-operating rows, profit before tax, income tax,
+#     net profit, then from 2019 on profit attributable to owners of the parent and basic EPS); 2018 has neither of the last two rows;
+#   - from 2023 on: each label is followed by its numbers.
+# The columns are named in the table header (e.g. "1Q '18", "Q4 '22", "4Q23", "FY '18", "2024") and their order changes between years, so each column
+# is read by its name. Amounts are in KRW trillions (two decimals up to 2024, one from 2025 on in the fourth quarter and from 2025 on), EPS in KRW.
+DECK_FROM_YEAR = 2018
+COLUMN_RE = re.compile(r"(?<![\w.,])(?:(?P<q>[1-4])Q ?['’]?(?P<y>20\d\d|\d\d)(?!\d)|Q(?P<q2>[1-4]) ?['’](?P<y2>\d\d)(?!\d)|FY ?['’]?(?P<fy>\d\d)(?!\d)|(?P<year>20\d\d)(?!\d))")
+TOKEN = r"(?:[(△]?-?\d[\d,]*(?:\.\d+)?\)?%?|-)"
+ROW_VALUES = rf"((?:{TOKEN} )+)"
+UNIT_RE = re.compile(r"\(Unit: ?KRW [Tt]rillion\)|KRW trillion")
+FIRST_SALES_RE = re.compile(r"\bSales (?=[(△]?-?\d[\d,]*\.\d+ )")  # a "Sales" label followed by its amount (not the chart labels "Sales 8% 15%")
+TABLE_END_RE = re.compile(r"Key Profitability Indicators", re.I)
+DECK_ROWS = {  # the rows of the labelled layout (from 2023 on)
+    "revenue": re.compile(rf"\bSales {ROW_VALUES}"),
+    "profit": re.compile(rf"Profit ?attributable to owners of the parent {ROW_VALUES}"),
+    "eps": re.compile(rf"(?:Basic )?(?:Earnings per share|EPS) ?\(KRW(?: Won)?\)(?: ?※ ?Common stock)? {ROW_VALUES}", re.I),
+}
+POSITIONS = {"revenue": 0, "cost": 1, "gross": 2, "before_tax": 9, "tax": 10, "net": 11, "profit": 12, "eps": 13}  # the rows of the 2018-2022 layout
+EQUITY_ROW_RE = re.compile(rf"Shareholders?['’]? ?[Ee]quity {ROW_VALUES}")
+DATE_RE = re.compile(r"(?:(?P<m1>[A-Z][a-z]{2,8}) (?P<d1>\d{1,2}), (?P<y1>20\d\d)|(?P<d2>\d{1,2})\.(?P<m2>[A-Z][a-z]{2})\.(?P<y2>\d\d))")
+MONTHS = {m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
+ROUNDING = 0.015  # KRW trillions: the rows of a deck add up within this
+SHARES_RANGE = (5.5e9, 8.0e9)  # ordinary plus preferred shares implied by profit / EPS (about 6.8 billion since the 2018 split; 5.9 billion in 2025)
 TRILLION = 1_000_000  # millions of KRW
 BILLION = 1_000
 
 
-def deck_columns(regex: re.Pattern, text: str, name: str) -> list[float]:
-    """A row of the call material, returns [this quarter, same quarter last year, previous quarter]."""
-    m = regex.search(text)
-    if not m:
-        raise ValueError(f"{name} was not found in the earnings call presentation (the layout may have changed)")
-    yoy, qoq, cur = (float(m.group(k).replace(",", "")) for k in "abc")
-    return [cur, yoy, qoq]
+def deck_number(token: str) -> float:
+    negative = token.startswith(("(", "△", "-"))
+    value = float(token.strip("()△-%").replace(",", ""))
+    return -value if negative else value
 
 
-def fiscal_year_columns(regex: re.Pattern, text: str, name: str) -> list[float]:
-    """A row of the Q4 material, returns [this full year, last full year]."""
-    m = regex.search(text)
-    if not m:
-        raise ValueError(f"{name} was not found in the Q4 earnings call presentation (the layout may have changed)")
-    return [float(m.group("fy1").replace(",", "")), float(m.group("fy0").replace(",", ""))]
+def values_of(tokens: str) -> list[str]:
+    """The numbers of a row: without the "% of sales" columns and their "-" placeholders."""
+    return [t for t in tokens.split() if t != "-" and not t.endswith("%")]
+
+
+def column_names(header: str) -> list[tuple]:
+    """The columns of a table header: ("Q", year, quarter) or ("FY", year), in order."""
+    out = []
+    for m in COLUMN_RE.finditer(header):
+        if m["q"] or m["q2"]:
+            y = int(m["y"] or m["y2"])
+            out.append(("Q", y if y > 2000 else 2000 + y, int(m["q"] or m["q2"])))
+        else:
+            y = int(m["fy"] or m["year"])
+            out.append(("FY", y if y > 2000 else 2000 + y))
+    return out
+
+
+def deck_pages(deck: bytes) -> list[str]:
+    return [read_text_of_page(page) for page in PdfReader(io.BytesIO(deck)).pages]
+
+
+def income_page(pages: list[str]) -> str | None:
+    return next((t for t in pages if re.search(r"Cost of sales", t, re.I) and re.search(r"Net profit", t, re.I) and re.search(r"Income tax", t, re.I)), None)
+
+
+def balance_page(pages: list[str]) -> str | None:
+    return next((t for t in pages if EQUITY_ROW_RE.search(t + " ") and re.search(r"Capital stock", t, re.I) and DATE_RE.search(t)), None)
+
+
+def deck_excerpt(deck: bytes) -> bytes | None:
+    """The pages of the presentation that are read (the income statement and the financial position), saved instead of the whole deck; None if
+    either is not found."""
+    from pypdf import PdfWriter
+
+    reader = PdfReader(io.BytesIO(deck))
+    pages = [read_text_of_page(page) for page in reader.pages]
+    wanted = [pages.index(t) for t in (income_page(pages), balance_page(pages)) if t is not None]
+    if len(wanted) != 2:
+        return None
+    writer = PdfWriter()
+    for i in sorted(set(wanted)):
+        writer.add_page(reader.pages[i])
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def income_rows(page: str) -> tuple[list[tuple], dict[str, list[float]]]:
+    """The columns of the income statement table and its rows that are read: {"revenue": [..], "profit": [..], "eps": [..]}, one value per column."""
+    text = page + " "
+    sales = FIRST_SALES_RE.search(text)
+    if sales:  # labelled layout (from 2023 on)
+        units = [m.end() for m in UNIT_RE.finditer(text, 0, sales.start())]
+        if not units:
+            raise ValueError("the unit of the income statement table was not found in the earnings call presentation (the layout may have changed)")
+        columns = column_names(text[units[-1]:sales.start()])
+        rows = {}
+        for key, regex in DECK_ROWS.items():
+            if m := regex.search(text, sales.start()):
+                rows[key] = [deck_number(t) for t in values_of(m.group(1))]
+                if len(rows[key]) != len(columns):
+                    raise ValueError(f"the {key} row of the earnings call presentation has {len(rows[key])} numbers for {len(columns)} columns")
+        return columns, rows
+    first = re.search(r"\d+\.\d\d\b", text)  # positional layout (2018 to 2022): the header, then all numbers row by row
+    end = TABLE_END_RE.search(text)
+    if not first or not end:
+        raise ValueError("the income statement table was not found in the earnings call presentation (the layout may have changed)")
+    columns = column_names(text[: first.start()])
+    numbers = [deck_number(t) for t in values_of(text[first.start(): end.start()] + " ") if re.fullmatch(TOKEN, t)]
+    if not columns or len(numbers) % len(columns) or len(numbers) // len(columns) not in (12, 14):
+        raise ValueError(f"the income statement table of the earnings call presentation has {len(numbers)} numbers for {len(columns)} columns (the layout may have changed)")
+    table = [numbers[i: i + len(columns)] for i in range(0, len(numbers), len(columns))]
+    row = {k: table[i] for k, i in POSITIONS.items() if i < len(table)}
+    for c in range(len(columns)):  # the rows are read by their position: check that they are the rows meant
+        if abs(row["revenue"][c] - row["cost"][c] - row["gross"][c]) > ROUNDING or abs(row["before_tax"][c] - row["tax"][c] - row["net"][c]) > ROUNDING:
+            raise ValueError("the rows of the income statement table of the earnings call presentation do not add up (the layout may have changed)")
+    return columns, {k: row[k] for k in ("revenue", "profit", "eps") if k in row}
+
+
+def deck_equity(page: str, year: int, quarter: int, previous_total: float) -> float:
+    """Total equity (including non-controlling interests) at the end of the quarter, in millions of KRW, from the financial position table (KRW billions)."""
+    text = page + " "
+    m = EQUITY_ROW_RE.search(text)
+    dates = [pd.Timestamp(year=int(d["y1"] or 2000 + int(d["y2"])), month=MONTHS[(d["m1"] or d["m2"])[:3]], day=int(d["d1"] or d["d2"])) for d in DATE_RE.finditer(text, 0, m.start())][:3]
+    tokens = values_of(m.group(1))[: len(dates)]
+    end = pd.Timestamp(year=year, month=quarter * 3, day=1) + pd.offsets.MonthEnd(0)
+    if end not in dates or len(tokens) != len(dates):
+        raise ValueError(f"the financial position table of the earnings call presentation has no column for {end:%Y-%m-%d} (the layout may have changed)")
+    token = tokens[dates.index(end)]
+    value = deck_number(token) * BILLION
+    # one deck (1Q 2023) prints the KRW billions without their decimal point ("3,597,994" for 359,799.4): the one reading close to the previous quarter is taken
+    for candidate in ([value] if "." in token else [value, value / 10]):
+        if abs(candidate / previous_total - 1) < 0.25:
+            return candidate
+    raise ValueError(f"the equity in the earnings call presentation ({token}) is not close to that of the previous quarter's statements")
+
+
+def pick(columns: list[tuple], values: list[float], *names: tuple, what: str) -> list[float]:
+    try:
+        return [values[columns.index(n)] for n in names]
+    except ValueError:
+        raise ValueError(f"the earnings call presentation has no column for {what} (the layout may have changed)") from None
 
 
 def parse_kifrs_deck(title: str, deck: bytes, previous_bs: bytes) -> Parsed:
-    """The quarter's results in the earnings call material (before review; used for now and replaced by the English statements when they are out).
+    """The quarter's results in the earnings call presentation (before the auditors' review; from the call until the exact figures are filed).
 
-    Revenue and net profit are only precise to 0.1 trillion KRW; EPS is the exact KRW figure. The equity in the material includes non-controlling interests;
-    equity attributable to the parent is estimated with the "attributable / total" ratio of the previous quarter's statements (non-controlling interests are only 2-3%, so it changes little).
+    Revenue and net profit are only precise to 0.01 or 0.1 trillion KRW; EPS is the exact KRW figure. The decks of 2018 have no net profit attributable to
+    the owners of the parent and no EPS: only revenue and equity are taken from them. The equity in the presentation includes non-controlling
+    interests; equity attributable to the parent is estimated with the "attributable / total" ratio of the previous quarter's statements
+    (non-controlling interests are only 2-3%, so it changes little).
     Q4 is handled like the annual report as full-year cumulative figures (this year, last year), and the single quarter is obtained by the program as full year minus the first three quarters,
     so the Q4 TTM EPS equals the full-year EPS of the annual report and the numbers do not jump once the statements are out.
     """
@@ -190,27 +299,25 @@ def parse_kifrs_deck(title: str, deck: bytes, previous_bs: bytes) -> Parsed:
     if not m:
         raise ValueError(f"Cannot tell the reporting period from the title: {title}")
     quarter, year = int(m.group("q")), int(m.group("year"))
-    text = read_text(deck)
-    if f"{quarter}Q {year} Results" not in text:
+    pages = deck_pages(deck)
+    income, balance = income_page(pages), balance_page(pages)
+    if income is None or balance is None:
+        raise ValueError(f"The presentation for {quarter}Q {year} has no income statement or financial position table, or its layout has changed")
+    columns, rows = income_rows(income)
+    if ("Q", year, quarter) not in columns:
         raise ValueError(f"The presentation is not for {quarter}Q {year}, or its layout has changed")
 
     previous = read_text(previous_bs)
     total_prev, nci_prev = pair(TOTAL_EQUITY_RE, previous, "Total equity")[0], pair(NCI_RE, previous, "Non-controlling interests")[0]
-    equity_total = deck_columns(DECK_EQUITY_RE, text, "Shareholder equity")[0] * BILLION
-    equity = [equity_total * (total_prev - nci_prev) / total_prev]
-    period = pd.Period(year=year, quarter=quarter, freq="Q")
+    equity = [deck_equity(balance, year, quarter, total_prev) * (total_prev - nci_prev) / total_prev]
     if quarter == 4:
-        values = {
-            "revenue": [v * TRILLION for v in fiscal_year_columns(DECK_FY_SALES_RE, text, "Sales")],
-            "profit": [v * TRILLION for v in fiscal_year_columns(DECK_FY_PROFIT_RE, text, "Profit attributable to owners of the parent")],
-            "eps": fiscal_year_columns(DECK_FY_EPS_RE, text, "EPS"),
-            "equity": equity,
-        }
-        return Parsed("KRW", values, period, quarterly=False)
-    values = {
-        "revenue": [v * TRILLION for v in deck_columns(DECK_SALES_RE, text, "Sales")],
-        "profit": [v * TRILLION for v in deck_columns(DECK_PROFIT_RE, text, "Profit attributable to owners of the parent")],
-        "eps": deck_columns(DECK_EPS_RE, text, "EPS"),
-        "equity": equity,
-    }
-    return Parsed("KRW", values, period, quarterly=True)
+        names, what = (("FY", year), ("FY", year - 1)), "the full year"
+    else:
+        names, what = (("Q", year, quarter), ("Q", year - 1, quarter), ("Q",) + ((year - 1, 4) if quarter == 1 else (year, quarter - 1))), "the quarters compared"
+    values = {k: [v * (1 if k == "eps" else TRILLION) for v in pick(columns, rows[k], *names, what=what)] for k in ("revenue", "profit", "eps") if k in rows}
+    if "profit" in values and "eps" in values:
+        for p, e in zip(values["profit"], values["eps"]):
+            if not SHARES_RANGE[0] <= p * 1e6 / e <= SHARES_RANGE[1]:
+                raise ValueError(f"net profit / EPS in the earnings call presentation ({p * 1e6 / e:,.0f} shares) is not Samsung's share count (the layout may have changed)")
+    values["equity"] = equity
+    return Parsed("KRW", values, pd.Period(year=year, quarter=quarter, freq="Q"), quarterly=quarter != 4)

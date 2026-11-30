@@ -8,7 +8,8 @@
       "bs": "2014Q3_2014_con_quarter03_bs.pdf",
       "soi": "2014Q3_2014_con_quarter03_soi.pdf",
       "note": "2014Q3_2014_con_quarter03_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2014,
@@ -19,7 +20,8 @@
       "bs": "2014Q4_2014_con_quarter04_bs.pdf",
       "soi": "2014Q4_2014_con_quarter04_soi.pdf",
       "note": "2014Q4_2014_con_quarter04_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2015,
@@ -30,7 +32,8 @@
       "bs": "2015Q1_2015_con_quarter01_bs.pdf",
       "soi": "2015Q1_2015_con_quarter01_soi.pdf",
       "note": "2015Q1_2015_con_quarter01_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2015,
@@ -41,7 +44,8 @@
       "bs": "2015Q2_2015_con_quarter02_bs.pdf",
       "soi": "2015Q2_2015_con_quarter02_soi.pdf",
       "note": "2015Q2_2015_con_quarter02_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2015,
@@ -52,7 +56,8 @@
       "bs": "2015Q3_2015_con_quarter03_bs.pdf",
       "soi": "2015Q3_2015_con_quarter03_soi.pdf",
       "note": "2015Q3_2015_con_quarter03_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2015,
@@ -63,7 +68,8 @@
       "bs": "2015Q4_2015_con_quarter04_bs.pdf",
       "soi": "2015Q4_2015_con_quarter04_soi.pdf",
       "note": "2015Q4_2015_con_quarter04_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2016,
@@ -74,7 +80,8 @@
       "bs": "2016Q1_2016_con_quarter01_bs.pdf",
       "soi": "2016Q1_2016_con_quarter01_soi.pdf",
       "note": "2016Q1_2016_con_quarter01_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2016,
@@ -85,7 +92,8 @@
       "bs": "2016Q2_2016_con_quarter02_bs.pdf",
       "soi": "2016Q2_2016_con_quarter02_soi.pdf",
       "note": "2016Q2_2016_con_quarter02_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2016,
@@ -96,7 +104,8 @@
       "bs": "2016Q3_2016_con_quarter03_bs.pdf",
       "soi": "2016Q3_2016_con_quarter03_soi.pdf",
       "note": "2016Q3_2016_con_quarter03_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2016,
@@ -107,7 +116,8 @@
       "bs": "2016Q4_2016_con_quarter04_bs.pdf",
       "soi": "2016Q4_2016_con_quarter04_soi.pdf",
       "note": "2016Q4_2016_con_quarter04_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2017,
@@ -118,7 +128,8 @@
       "bs": "2017Q1_2017_con_quarter01_bs.pdf",
       "soi": "2017Q1_2017_con_quarter01_soi.pdf",
       "note": "2017Q1_2017_con_quarter01_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2017,
@@ -129,7 +140,8 @@
       "bs": "2017Q2_2017_con_quarter02_bs.pdf",
       "soi": "2017Q2_2017_con_quarter02_soi.pdf",
       "note": "2017Q2_2017_con_quarter02_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2017,
@@ -140,7 +152,8 @@
       "bs": "2017Q3_2017_con_quarter03_bs.pdf",
       "soi": "2017Q3_2017_con_quarter03_soi.pdf",
       "note": "2017Q3_2017_con_quarter03_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
   },
   {
     "year": 2017,
@@ -151,7 +164,16 @@
       "bs": "2017Q4_2017_con_quarter04_bs.pdf",
       "soi": "2017Q4_2017_con_quarter04_soi.pdf",
       "note": "2017Q4_2017_con_quarter04_note_eps.pdf"
-    }
+    },
+    "kind": "statements"
+  },
+  {
+    "year": 2018,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2018-04-26T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2018_1Q_conference_eng.pdf",
+    "unreadable": "the earnings call presentation has no attributable net profit, and the statements of 2017Q4 needed to estimate it are not saved"
   },
   {
     "year": 2018,
@@ -162,7 +184,23 @@
       "bs": "2018Q1_2018_con_quarter01_bs.pdf",
       "soi": "2018Q1_2018_con_quarter01_soi.pdf",
       "note": "2018Q1_2018_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20180515001699",
+      "filed": "2018-05-15T16:32:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2018-05-15 16:32 Korea time, receipt number 20180515001699)"
     }
+  },
+  {
+    "year": 2018,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2018-07-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2018_2Q_conference_eng.pdf",
+    "unreadable": "the earnings call presentation has no attributable net profit, and the statements of 2018Q1 needed to estimate it are not saved"
   },
   {
     "year": 2018,
@@ -173,7 +211,23 @@
       "bs": "2018Q2_2018_con_quarter02_bs.pdf",
       "soi": "2018Q2_2018_con_quarter02_soi.pdf",
       "note": "2018Q2_2018_con_quarter02_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20180814001113",
+      "filed": "2018-08-14T15:30:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2018-08-14 15:30 Korea time, receipt number 20180814001113)"
     }
+  },
+  {
+    "year": 2018,
+    "quarter": 3,
+    "kind": "deck",
+    "published": "2018-10-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2018_3Q_conference_eng.pdf",
+    "unreadable": "the earnings call presentation has no attributable net profit, and the statements of 2018Q2 needed to estimate it are not saved"
   },
   {
     "year": 2018,
@@ -184,7 +238,23 @@
       "bs": "2018Q3_2018_con_quarter03_bs.pdf",
       "soi": "2018Q3_2018_con_quarter03_soi.pdf",
       "note": "2018Q3_2018_con_quarter03_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20181114001530",
+      "filed": "2018-11-14T16:03:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2018-11-14 16:03 Korea time, receipt number 20181114001530)"
     }
+  },
+  {
+    "year": 2018,
+    "quarter": 4,
+    "kind": "deck",
+    "published": "2019-01-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2018_4Q_conference_eng.pdf",
+    "unreadable": "the earnings call presentation has no attributable net profit, and the statements of 2018Q3 needed to estimate it are not saved"
   },
   {
     "year": 2018,
@@ -195,6 +265,24 @@
       "bs": "2018Q4_2018_con_quarter04_bs.pdf",
       "soi": "2018Q4_2018_con_quarter04_soi.pdf",
       "note": "2018Q4_2018_con_quarter04_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20190228801002",
+      "filed": "2019-02-28T16:25:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2019-02-28 16:25 Korea time, receipt number 20190228801002)"
+    }
+  },
+  {
+    "year": 2019,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2019-04-30T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2019_1Q_conference_eng.pdf",
+    "files": {
+      "deck": "2019Q1_2019_1Q_conference_eng.pdf"
     }
   },
   {
@@ -206,6 +294,24 @@
       "bs": "2019Q1_2019_con_quarter01_bs.pdf",
       "soi": "2019Q1_2019_con_quarter01_soi.pdf",
       "note": "2019Q1_2019_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20190515001605",
+      "filed": "2019-05-15T16:16:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2019-05-15 16:16 Korea time, receipt number 20190515001605)"
+    }
+  },
+  {
+    "year": 2019,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2019-07-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2019_2Q_conference_eng.pdf",
+    "files": {
+      "deck": "2019Q2_2019_2Q_conference_eng.pdf"
     }
   },
   {
@@ -217,6 +323,24 @@
       "bs": "2019Q2_2019_con_quarter02_bs_new.pdf",
       "soi": "2019Q2_2019_con_quarter02_soi_new.pdf",
       "note": "2019Q2_2019_con_quarter02_note_new_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20190814002218",
+      "filed": "2019-08-14T16:55:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2019-08-14 16:55 Korea time, receipt number 20190814002218)"
+    }
+  },
+  {
+    "year": 2019,
+    "quarter": 3,
+    "kind": "deck",
+    "published": "2019-10-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2019_3Q_conference_eng.pdf",
+    "files": {
+      "deck": "2019Q3_2019_3Q_conference_eng.pdf"
     }
   },
   {
@@ -228,6 +352,24 @@
       "bs": "2019Q3_2019_con_quarter03_bs.pdf",
       "soi": "2019Q3_2019_con_quarter03_soi.pdf",
       "note": "2019Q3_2019_con_quarter03_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20191114001273",
+      "filed": "2019-11-14T16:01:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2019-11-14 16:01 Korea time, receipt number 20191114001273)"
+    }
+  },
+  {
+    "year": 2019,
+    "quarter": 4,
+    "kind": "deck",
+    "published": "2020-01-30T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2019_4Q_conference_eng.pdf",
+    "files": {
+      "deck": "2019Q4_2019_4Q_conference_eng.pdf"
     }
   },
   {
@@ -239,6 +381,24 @@
       "bs": "2019Q4_2019_con_quarter04_bs.pdf",
       "soi": "2019Q4_2019_con_quarter04_soi.pdf",
       "note": "2019Q4_2019_con_quarter04_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20200224800567",
+      "filed": "2020-02-24T16:34:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2020-02-24 16:34 Korea time, receipt number 20200224800567)"
+    }
+  },
+  {
+    "year": 2020,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2020-04-29T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2020_1Q_conference_eng.pdf",
+    "files": {
+      "deck": "2020Q1_2020_1Q_conference_eng.pdf"
     }
   },
   {
@@ -250,6 +410,24 @@
       "bs": "2020Q1_2020_con_quarter01_bs.pdf",
       "soi": "2020Q1_2020_con_quarter01_soi.pdf",
       "note": "2020Q1_2020_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20200515001451",
+      "filed": "2020-05-15T16:00:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2020-05-15 16:00 Korea time, receipt number 20200515001451)"
+    }
+  },
+  {
+    "year": 2020,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2020-07-30T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2020_2Q_conference_eng.pdf",
+    "files": {
+      "deck": "2020Q2_2020_2Q_conference_eng.pdf"
     }
   },
   {
@@ -261,6 +439,24 @@
       "bs": "2020Q2_2020_con_quarter02_bs.pdf",
       "soi": "2020Q2_2020_con_quarter02_soi.pdf",
       "note": "2020Q2_2020_con_quarter02_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20200814001766",
+      "filed": "2020-08-14T16:05:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2020-08-14 16:05 Korea time, receipt number 20200814001766)"
+    }
+  },
+  {
+    "year": 2020,
+    "quarter": 3,
+    "kind": "deck",
+    "published": "2020-10-29T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2020_3Q_conference_eng.pdf",
+    "files": {
+      "deck": "2020Q3_2020_3Q_conference_eng.pdf"
     }
   },
   {
@@ -272,6 +468,24 @@
       "bs": "2020Q3_2020_con_quarter03_bs.pdf",
       "soi": "2020Q3_2020_con_quarter03_soi.pdf",
       "note": "2020Q3_2020_con_quarter03_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20201116001248",
+      "filed": "2020-11-16T16:07:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2020-11-16 16:07 Korea time, receipt number 20201116001248)"
+    }
+  },
+  {
+    "year": 2020,
+    "quarter": 4,
+    "kind": "deck",
+    "published": "2021-01-28T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2020_4Q_conference_eng.pdf",
+    "files": {
+      "deck": "2020Q4_2020_4Q_conference_eng.pdf"
     }
   },
   {
@@ -283,6 +497,24 @@
       "bs": "2020Q4_2020_con_quarter04_bs.pdf",
       "soi": "2020Q4_2020_con_quarter04_soi.pdf",
       "note": "2020Q4_2020_con_quarter04_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20210218800417",
+      "filed": "2021-02-18T16:13:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2021-02-18 16:13 Korea time, receipt number 20210218800417)"
+    }
+  },
+  {
+    "year": 2021,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2021-04-29T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2021_1Q_conference_eng.pdf",
+    "files": {
+      "deck": "2021Q1_2021_1Q_conference_eng.pdf"
     }
   },
   {
@@ -294,6 +526,24 @@
       "bs": "2021Q1_2021_con_quarter01_bs.pdf",
       "soi": "2021Q1_2021_con_quarter01_soi.pdf",
       "note": "2021Q1_2021_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20210517001185",
+      "filed": "2021-05-17T16:04:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2021-05-17 16:04 Korea time, receipt number 20210517001185)"
+    }
+  },
+  {
+    "year": 2021,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2021-07-29T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2021_2Q_conference_eng.pdf",
+    "files": {
+      "deck": "2021Q2_2021_2Q_conference_eng.pdf"
     }
   },
   {
@@ -305,6 +555,24 @@
       "bs": "2021Q2_2021_con_quarter02_bs.pdf",
       "soi": "2021Q2_2021_con_quarter02_soi.pdf",
       "note": "2021Q2_2021_con_quarter02_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20210817001416",
+      "filed": "2021-08-17T16:17:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2021-08-17 16:17 Korea time, receipt number 20210817001416)"
+    }
+  },
+  {
+    "year": 2021,
+    "quarter": 3,
+    "kind": "deck",
+    "published": "2021-10-28T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2021_3Q_conference_eng.pdf",
+    "files": {
+      "deck": "2021Q3_2021_3Q_conference_eng.pdf"
     }
   },
   {
@@ -316,6 +584,24 @@
       "bs": "2021Q3_2021_con_quarter03_bs.pdf",
       "soi": "2021Q3_2021_con_quarter03_soi.pdf",
       "note": "2021Q3_2021_con_quarter03_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20211115001965",
+      "filed": "2021-11-15T16:47:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2021-11-15 16:47 Korea time, receipt number 20211115001965)"
+    }
+  },
+  {
+    "year": 2021,
+    "quarter": 4,
+    "kind": "deck",
+    "published": "2022-01-27T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2021_4Q_conference_eng.pdf",
+    "files": {
+      "deck": "2021Q4_2021_4Q_conference_eng.pdf"
     }
   },
   {
@@ -327,6 +613,24 @@
       "bs": "2021Q4_2021_con_quarter04_bs.pdf",
       "soi": "2021Q4_2021_con_quarter04_soi.pdf",
       "note": "2021Q4_2021_con_quarter04_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20220217800476",
+      "filed": "2022-02-17T16:49:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2022-02-17 16:49 Korea time, receipt number 20220217800476)"
+    }
+  },
+  {
+    "year": 2022,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2022-04-28T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2022_1Q_conference_eng.pdf",
+    "files": {
+      "deck": "2022Q1_2022_1Q_conference_eng.pdf"
     }
   },
   {
@@ -338,6 +642,24 @@
       "bs": "2022Q1_2022_con_quarter01_bs.pdf",
       "soi": "2022Q1_2022_con_quarter01_soi.pdf",
       "note": "2022Q1_2022_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20220516001751",
+      "filed": "2022-05-16T16:26:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2022-05-16 16:26 Korea time, receipt number 20220516001751)"
+    }
+  },
+  {
+    "year": 2022,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2022-07-28T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2022_2Q_conference_eng.pdf",
+    "files": {
+      "deck": "2022Q2_2022_2Q_conference_eng.pdf"
     }
   },
   {
@@ -349,6 +671,24 @@
       "bs": "2022Q2_2022_con_quarter02_bs.pdf",
       "soi": "2022Q2_2022_con_quarter02_soi.pdf",
       "note": "2022Q2_2022_con_quarter02_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20220816001711",
+      "filed": "2022-08-16T16:23:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2022-08-16 16:23 Korea time, receipt number 20220816001711)"
+    }
+  },
+  {
+    "year": 2022,
+    "quarter": 3,
+    "kind": "deck",
+    "published": "2022-10-27T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2022_3Q_conference_eng.pdf",
+    "files": {
+      "deck": "2022Q3_2022_3Q_conference_eng.pdf"
     }
   },
   {
@@ -360,6 +700,24 @@
       "bs": "2022Q3_2022_con_quarter03_bs.pdf",
       "soi": "2022Q3_2022_con_quarter03_soi.pdf",
       "note": "2022Q3_2022_con_quarter03_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20221114001832",
+      "filed": "2022-11-14T16:32:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2022-11-14 16:32 Korea time, receipt number 20221114001832)"
+    }
+  },
+  {
+    "year": 2022,
+    "quarter": 4,
+    "kind": "deck",
+    "published": "2023-01-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2022_4Q_conference_eng.pdf",
+    "files": {
+      "deck": "2022Q4_2022_4Q_conference_eng.pdf"
     }
   },
   {
@@ -371,6 +729,24 @@
       "bs": "2022Q4_2022_con_quarter04_bs.pdf",
       "soi": "2022Q4_2022_con_quarter04_soi.pdf",
       "note": "2022Q4_2022_con_quarter04_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20230216800563",
+      "filed": "2023-02-16T16:29:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2023-02-16 16:29 Korea time, receipt number 20230216800563)"
+    }
+  },
+  {
+    "year": 2023,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2023-04-27T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2023_1Q_conference_eng.pdf",
+    "files": {
+      "deck": "2023Q1_2023_1Q_conference_eng.pdf"
     }
   },
   {
@@ -382,6 +758,24 @@
       "bs": "2023Q1_2023_con_quarter01_bs.pdf",
       "soi": "2023Q1_2023_con_quarter01_soi.pdf",
       "note": "2023Q1_2023_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20230515002335",
+      "filed": "2023-05-15T16:53:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2023-05-15 16:53 Korea time, receipt number 20230515002335)"
+    }
+  },
+  {
+    "year": 2023,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2023-07-27T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2023_2Q_conference_eng.pdf",
+    "files": {
+      "deck": "2023Q2_2023_2Q_conference_eng.pdf"
     }
   },
   {
@@ -393,6 +787,24 @@
       "bs": "2023Q2_2023_con_quarter02_bs.pdf",
       "soi": "2023Q2_2023_con_quarter02_soi.pdf",
       "note": "2023Q2_2023_con_quarter02_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20230814002534",
+      "filed": "2023-08-14T16:48:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2023-08-14 16:48 Korea time, receipt number 20230814002534)"
+    }
+  },
+  {
+    "year": 2023,
+    "quarter": 3,
+    "kind": "deck",
+    "published": "2023-10-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2023_3Q_conference_eng_01.pdf",
+    "files": {
+      "deck": "2023Q3_2023_3Q_conference_eng_01.pdf"
     }
   },
   {
@@ -404,6 +816,24 @@
       "bs": "2023Q3_2023_con_quarter03_bs.pdf",
       "soi": "2023Q3_2023_con_quarter03_soi.pdf",
       "note": "2023Q3_2023_con_quarter03_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20231114002109",
+      "filed": "2023-11-14T16:30:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2023-11-14 16:30 Korea time, receipt number 20231114002109)"
+    }
+  },
+  {
+    "year": 2023,
+    "quarter": 4,
+    "kind": "deck",
+    "published": "2024-01-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2023_4Q_conference_eng_01.pdf",
+    "files": {
+      "deck": "2023Q4_2023_4Q_conference_eng_01.pdf"
     }
   },
   {
@@ -415,6 +845,24 @@
       "bs": "2023Q4_2023_con_quarter04_bs.pdf",
       "soi": "2023Q4_2023_con_quarter04_soi.pdf",
       "note": "2023Q4_2023_con_quarter04_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20240219800785",
+      "filed": "2024-02-19T16:38:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2024-02-19 16:38 Korea time, receipt number 20240219800785)"
+    }
+  },
+  {
+    "year": 2024,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2024-04-30T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2024_1Q_conference_eng.pdf",
+    "files": {
+      "deck": "2024Q1_2024_1Q_conference_eng.pdf"
     }
   },
   {
@@ -426,6 +874,24 @@
       "bs": "2024Q1_2024_con_quarter01_bs.pdf",
       "soi": "2024Q1_2024_con_quarter01_soi.pdf",
       "note": "2024Q1_2024_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20240516001421",
+      "filed": "2024-05-16T16:15:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2024-05-16 16:15 Korea time, receipt number 20240516001421)"
+    }
+  },
+  {
+    "year": 2024,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2024-07-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2024_2Q_conference_eng.pdf",
+    "files": {
+      "deck": "2024Q2_2024_2Q_conference_eng.pdf"
     }
   },
   {
@@ -437,6 +903,24 @@
       "bs": "2024Q2_2024_con_quarter02_bs.pdf",
       "soi": "2024Q2_2024_con_quarter02_soi.pdf",
       "note": "2024Q2_2024_con_quarter02_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20240814003284",
+      "filed": "2024-08-14T16:15:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2024-08-14 16:15 Korea time, receipt number 20240814003284)"
+    }
+  },
+  {
+    "year": 2024,
+    "quarter": 3,
+    "kind": "deck",
+    "published": "2024-10-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2024_3Q_conference_eng.pdf",
+    "files": {
+      "deck": "2024Q3_2024_3Q_conference_eng.pdf"
     }
   },
   {
@@ -448,6 +932,24 @@
       "bs": "2024Q3_2024_con_quarter03_bs.pdf",
       "soi": "2024Q3_2024_con_quarter03_soi.pdf",
       "note": "2024Q3_2024_con_quarter03_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20241114002642",
+      "filed": "2024-11-14T17:06:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2024-11-14 17:06 Korea time, receipt number 20241114002642)"
+    }
+  },
+  {
+    "year": 2024,
+    "quarter": 4,
+    "kind": "deck",
+    "published": "2025-01-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2024_4Q_conference_eng.pdf",
+    "files": {
+      "deck": "2024Q4_2024_4Q_conference_eng.pdf"
     }
   },
   {
@@ -459,6 +961,24 @@
       "bs": "2024Q4_2024_con_quarter04_bs.pdf",
       "soi": "2024Q4_2024_con_quarter04_soi.pdf",
       "note": "2024Q4_2024_con_quarter04_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20250218800508",
+      "filed": "2025-02-18T16:15:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2025-02-18 16:15 Korea time, receipt number 20250218800508)"
+    }
+  },
+  {
+    "year": 2025,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2025-04-30T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2025_1Q_conference_eng.pdf",
+    "files": {
+      "deck": "2025Q1_2025_1Q_conference_eng.pdf"
     }
   },
   {
@@ -470,6 +990,24 @@
       "bs": "2025Q1_2025_con_quarter01_bs.pdf",
       "soi": "2025Q1_2025_con_quarter01_soi.pdf",
       "note": "2025Q1_2025_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20250515001922",
+      "filed": "2025-05-15T16:14:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2025-05-15 16:14 Korea time, receipt number 20250515001922)"
+    }
+  },
+  {
+    "year": 2025,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2025-07-31T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2025_2Q_conference_eng.pdf",
+    "files": {
+      "deck": "2025Q2_2025_2Q_conference_eng.pdf"
     }
   },
   {
@@ -481,6 +1019,24 @@
       "bs": "2025Q2_2025_con_quarter02_bs.pdf",
       "soi": "2025Q2_2025_con_quarter02_soi.pdf",
       "note": "2025Q2_2025_con_quarter02_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20250814003156",
+      "filed": "2025-08-14T16:15:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2025-08-14 16:15 Korea time, receipt number 20250814003156)"
+    }
+  },
+  {
+    "year": 2025,
+    "quarter": 3,
+    "kind": "deck",
+    "published": "2025-10-30T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2025_3Q_conference_eng.pdf",
+    "files": {
+      "deck": "2025Q3_2025_3Q_conference_eng.pdf"
     }
   },
   {
@@ -492,6 +1048,24 @@
       "bs": "2025Q3_2025_con_quarter03_bs.pdf",
       "soi": "2025Q3_2025_con_quarter03_soi.pdf",
       "note": "2025Q3_2025_con_quarter03_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20251114002447",
+      "filed": "2025-11-14T16:33:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2025-11-14 16:33 Korea time, receipt number 20251114002447)"
+    }
+  },
+  {
+    "year": 2025,
+    "quarter": 4,
+    "kind": "deck",
+    "published": "2026-01-29T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2025_4Q_conference_eng.pdf",
+    "files": {
+      "deck": "2025Q4_2025_4Q_conference_eng.pdf"
     }
   },
   {
@@ -503,6 +1077,24 @@
       "bs": "2025Q4_2025_con_quarter04_bs.pdf",
       "soi": "2025Q4_2025_con_quarter04_soi.pdf",
       "note": "2025Q4_2025_con_quarter04_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20260212801353",
+      "filed": "2026-02-12T17:30:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2026-02-12 17:30 Korea time, receipt number 20260212801353)"
+    }
+  },
+  {
+    "year": 2026,
+    "quarter": 1,
+    "kind": "deck",
+    "published": "2026-04-30T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2026_1Q_conference_eng.pdf",
+    "files": {
+      "deck": "2026Q1_2026_1Q_conference_eng.pdf"
     }
   },
   {
@@ -514,6 +1106,24 @@
       "bs": "2026Q1_2026_con_quarter01_bs.pdf",
       "soi": "2026Q1_2026_con_quarter01_soi.pdf",
       "note": "2026Q1_2026_con_quarter01_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20260515002181",
+      "filed": "2026-05-15T16:14:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2026-05-15 16:14 Korea time, receipt number 20260515002181)"
+    }
+  },
+  {
+    "year": 2026,
+    "quarter": 2,
+    "kind": "deck",
+    "published": "2026-07-30T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2026_2Q_conference_eng.pdf",
+    "files": {
+      "deck": "2026Q2_2026_2Q_conference_eng.pdf"
     }
   },
   {
@@ -525,6 +1135,14 @@
       "bs": "2026Q2_2026_con_quarter02_bs.pdf",
       "soi": "2026Q2_2026_con_quarter02_soi.pdf",
       "note": "2026Q2_2026_con_quarter02_note_eps.pdf"
+    },
+    "kind": "statements",
+    "dart": {
+      "rcept_no": "20260814003699",
+      "filed": "2026-08-14T16:54:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2026-08-14 16:54 Korea time, receipt number 20260814003699)"
     }
   },
   {
@@ -535,6 +1153,6 @@
     "files": {
       "deck": "2026Q3_2026_3Q_conference_eng.pdf"
     },
-    "provisional": true
+    "kind": "deck"
   }
 ]

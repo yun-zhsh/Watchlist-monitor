@@ -108,17 +108,20 @@ def test_hikvision_before_its_annual_report_uses_the_express_report_and_after_it
     assert not [w for w in after["warnings"] if "final form" in w or "preliminary" in w]
 
 
-def test_a_share_answers_in_an_express_window_cite_nothing_published_later(real_service):
-    """On every day between an A-share express report and its report, every source the answer cites was published by that day."""
-    checked = 0
+@pytest.mark.parametrize("market", ["CN", "KR"])
+def test_answers_between_a_preliminary_filing_and_its_exact_figures_cite_nothing_published_later(real_service, market):
+    """On every day between an A-share express report and its report, or a Korean earnings presentation and the DART filing of its
+    statements, every source the answer cites was published by that day."""
+    checked = pairs = 0
     for stock in real_service.config.stocks:
-        if stock.market != "CN" or stock.symbol not in saved_symbols(real_service):
+        if stock.market != market or stock.symbol not in saved_symbols(real_service):
             continue
         loaded = real_service._load(stock)
         earnings = loaded.data.earnings
         first_price = min(d.index[0] for d in loaded.details.values())
         corrected = {a.period: a for a in earnings.announcements if a.correction}
         for express in (a for a in earnings.announcements if a.provisional and a.period in corrected):
+            pairs += 1
             day = express.available + (corrected[express.period].available - express.available) / 2
             if day < first_price:
                 continue  # before the first saved price there is no value to ask about
@@ -129,16 +132,35 @@ def test_a_share_answers_in_an_express_window_cite_nothing_published_later(real_
             assert pd.Timestamp(record["published"]) < cutoff, (stock.symbol, express.period)
             for c in result["sources"]["components"]:
                 assert pd.Timestamp(c["first_published"]) < cutoff, (stock.symbol, express.period, c)
-    assert checked or not any(s.market == "CN" and s.symbol in saved_symbols(real_service) for s in real_service.config.stocks)
+    if not pairs:
+        pytest.skip(f"no saved {market} preliminary filing has its exact figures yet (the Korean ones: before the first update with the DART key)")
+    assert checked
 
 
-def test_samsung_within_the_statements_lag_is_marked_possibly_preliminary(real_service):
-    """The English statements of 2026Q2 were uploaded after the call of 2026-07-30 (the day is not recorded): within 60 days they may not have been public."""
+def samsung_statements_have_dart_times() -> bool:
+    """Whether the saved Samsung statements carry their DART filing times (saved by the first scheduled update with the key)."""
+    import json
+
+    index = json.loads((ROOT / "data" / "filings" / "005930.KS" / "index.json").read_text(encoding="utf-8"))
+    return any(e.get("dart") for e in index)
+
+
+def test_samsung_between_the_call_and_the_dart_filing(real_service):
+    """2026Q2: call 2026-07-30, English statements uploaded later (the day is not recorded), Korean statements filed on DART 2026-08-14 16:54.
+
+    With the DART filing times saved: the deck is a record of its own until the statements replace its figures from their filing time. Without
+    them (data saved before the key was used): the statements keep the time of the call, and within 60 days they are marked possibly preliminary."""
     during = real_service.valuation("005930.KS", "pe", 5, "2026-08-05")
     record = during["sources"]["earnings_record"]
-    assert record["period"] == "2026Q2" and record["preliminary"] is True and record["filing_url"] is None
-    assert any("no recorded publication day" in w for w in during["warnings"])
     later = real_service.valuation("005930.KS", "pe", 5, "2026-10-20")
+    if samsung_statements_have_dart_times():
+        assert record["period"] == "2026Q2" and record["preliminary"] is True and record["published"] == "2026-07-30 10:00"
+        assert record["filing_url"].endswith("2026_2Q_conference_eng.pdf") and "figures_document" not in record  # the deck itself
+        q2 = next(c for c in later["sources"]["components"] if c["period"] == "2026Q2")
+        assert q2["first_published"] == "2026-08-14 16:54" and q2["note"].endswith("(earnings call presentation)")
+    else:
+        assert record["period"] == "2026Q2" and record["preliminary"] is True and record["filing_url"] is None
+        assert any("no recorded publication day" in w for w in during["warnings"])
     assert later["sources"]["earnings_record"]["preliminary"] is False and later["sources"]["earnings_record"]["filing_url"]
 
 

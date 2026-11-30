@@ -106,7 +106,7 @@ class Monitor:
             self.prices,
             HkexProvider(http, self.data_dir / "filings"),
             SecProvider(sec_http, self.data_dir / "filings"),
-            SamsungIrProvider(http, self.data_dir / "filings"),
+            SamsungIrProvider(http, self.data_dir / "filings", mirror=mirror, dart=DartClient.from_env(http)),  # without DART_API_KEY: no DART lookups
             CninfoProvider(cninfo_http, self.data_dir / "filings"),
             self.earnings,
             XjStorageProvider(http, self.data_dir / "filings"),

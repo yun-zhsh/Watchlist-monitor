@@ -49,7 +49,7 @@ def test_the_public_mcp_service_is_separate_read_only_and_limited():
     assert 'if [ "$WHAT" = all ] || [ "$WHAT" = job ]' in before and "= mcp" not in before.split("phase \"Image repository\"")[1]  # "all" does not deploy the public service
     assert "roles/storage.objectViewer" in mcp_block and "objectAdmin" not in text and "storage.admin" not in text  # the account can only read
     assert "readonly=true" in mcp_block  # the filings are mounted read-only
-    assert "--max-instances" in mcp_block and "--concurrency" in mcp_block and "--timeout 60" in mcp_block
+    assert "--max-instances" in mcp_block and "--concurrency" in mcp_block and "--timeout 300" in mcp_block
     assert "SEC_USER_AGENT" not in mcp_block and "VALUATION_UPDATE_JOB" not in mcp_block  # no secret, no right to start the update job
 
 
@@ -61,6 +61,7 @@ def test_the_deployment_fails_when_a_stock_cannot_be_loaded():
     text = (ROOT / "scripts" / "deploy-cloud.sh").read_text(encoding="utf-8")
     block = text[text.index('phase "Check the deployed service'):]
     assert '"name":"list_stocks"' in block and '"error" in s' in block and "sys.exit" in block and "exit 1" in block
+    assert "for ATTEMPT in 1 2 3" in block and '[ "$CODE" = 200 ]' in block  # a slow cold start is asked again, not reported as broken
 
 
 def test_the_adobe_cid_tables_ship_with_the_package_and_their_license():

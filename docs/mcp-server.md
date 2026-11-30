@@ -37,7 +37,7 @@ curl -s -X POST https://valuation-mcp-....run.app/mcp -H 'Accept: application/js
 | Guard | How |
 | --- | --- |
 | Cannot write | It runs as its own service account (`valuation-mcp`) whose only role is `roles/storage.objectViewer` on the data bucket, with the bucket mounted read-only. The update job's account, the SEC secret and the permission to start the job are not given to it. The database is opened read-only as before. |
-| Limited traffic | At most 60 requests a minute from one address and 600 in all (per instance, `VALUATION_MCP_PER_CLIENT_LIMIT` / `VALUATION_MCP_TOTAL_LIMIT`), at most 2 instances, 20 concurrent requests each, 60 s per request, 64 KB per request, plus the spend cap and budget alerts of the project. Over the limit the answer is HTTP 429. |
+| Limited traffic | At most 60 requests a minute from one address and 600 in all (per instance, `VALUATION_MCP_PER_CLIENT_LIMIT` / `VALUATION_MCP_TOTAL_LIMIT`), at most 2 instances, 20 concurrent requests each, 300 s per request (the first request after a cold start loads every stock from the bucket), 64 KB per request, plus the spend cap and budget alerts of the project. Over the limit the answer is HTTP 429. |
 | Nothing held open | Stateless requests, POST only: there are no sessions and no streams a caller could keep open. |
 | Logged without addresses | One line per request in Cloud Logging with a short hash of the address. |
 | Fresh data | It downloads the database object when a newer version exists, checked every ten minutes, so the update job's results appear without a redeploy. |

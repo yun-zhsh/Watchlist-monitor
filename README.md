@@ -150,7 +150,7 @@ export SEC_USER_AGENT="valuation-monitor your-email"
 
 Without this variable the program does not contact EDGAR and uses the filings already saved in `data/filings/` (newly published filings can only be fetched once it is set). The online site (GitHub Actions) reads the repository secret `SEC_USER_AGENT`: repository Settings -> Secrets and variables -> Actions -> New repository secret, name `SEC_USER_AGENT`, value as above. Never commit it.
 
-The times at which the Korean statements of SK Hynix were filed on DART come from OpenDART, which needs a (free) API key from opendart.fss.or.kr, provided the same way, as the environment variable `DART_API_KEY` and the repository secret `DART_API_KEY` (on Google Cloud, the Secret Manager secret `dart-api-key`, see [docs/deploy-google-cloud.md](docs/deploy-google-cloud.md)). The program never prints or saves it. Without it the update still runs: a new SK Hynix report then keeps the time of the earnings call (a WARNING line says so) until an update with the key looks the filing time up.
+The times at which the Korean statements of SK Hynix and Samsung were filed on DART come from OpenDART, which needs a (free) API key from opendart.fss.or.kr, provided the same way, as the environment variable `DART_API_KEY` and the repository secret `DART_API_KEY` (on Google Cloud, the Secret Manager secret `dart-api-key`, see [docs/deploy-google-cloud.md](docs/deploy-google-cloud.md)). The program never prints or saves it. Without it the update still runs: a new SK Hynix report or new Samsung statements then keep the time of the earnings call (a WARNING line says so) until an update with the key looks the filing time up.
 
 ### Web interface
 

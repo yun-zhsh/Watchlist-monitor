@@ -386,5 +386,8 @@ If the job and page were deployed before the database existed, they keep running
 - **`WARN TOTS3.SA filings: nothing is saved` or `WARN 000660.KS filings: nothing is saved`, with 403 errors in the log:** the job
   lacks the repository mirror (`VALUATION_FILINGS_MIRROR`, set by `scripts/deploy-cloud.sh job` or `all`; see step 5). Check it with
   `gcloud run jobs describe valuation-update --region=$REGION --format='value(spec.template.spec.template.spec.containers[0].env)'`.
+- **`scripts/deploy-cloud.sh mcp` prints `Attempt 1: HTTP 504 (upstream request timeout)`:** the first request after a deployment
+  starts the service and loads every stock, which can take more than a minute. The script asks again (three attempts, 300 s each);
+  only if all three fail does it report the service as not healthy.
 - **SEC messages about `SEC_USER_AGENT`:** the secret in step 3 is missing or the service account cannot read it.
 - **Remove everything:** `gcloud projects delete $PROJECT_ID` removes the project and all its resources.

@@ -93,15 +93,23 @@ if [ "$WHAT" = mcp ]; then
     --add-volume "name=data,type=cloud-storage,bucket=${BUCKET},readonly=true" \
     --add-volume-mount volume=data,mount-path=/data \
     --allow-unauthenticated \
-    --min-instances 0 --max-instances 2 --concurrency 20 --memory 1Gi --timeout 60
+    --min-instances 0 --max-instances 2 --concurrency 20 --memory 1Gi --timeout 300
   MCP_URL="$(gcloud run services describe valuation-mcp --region "$REGION" --format='value(status.url)')/mcp"
   echo "MCP endpoint: ${MCP_URL}"
 
   # The service is only as good as every stock it can load under its own conditions (no secret, read-only bucket): ask it for all of them.
   phase "Check the deployed service (every stock must load)"
+  # The first request after a deployment starts the container and loads every stock from the bucket, which can take more than a
+  # minute; a cold start can also answer with an HTTP error before the service is ready. Ask up to three times before failing.
   REPLY="$(mktemp)"
-  curl -sS -m 120 -X POST "$MCP_URL" -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' -o "$REPLY" \
-    -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_stocks","arguments":{}}}' \
+  for ATTEMPT in 1 2 3; do
+    CODE="$(curl -sS -m 320 -X POST "$MCP_URL" -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' -o "$REPLY" -w '%{http_code}' \
+      -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_stocks","arguments":{}}}' || true)"
+    [ "$CODE" = 200 ] && break
+    echo "Attempt ${ATTEMPT}: HTTP ${CODE:-no answer} ($(head -c 200 "$REPLY" 2>/dev/null))"
+    [ "$ATTEMPT" = 3 ] || sleep 20
+  done
+  [ "$CODE" = 200 ] \
     && python3 - "$REPLY" <<'PY' \
     || { echo "The MCP service is deployed but NOT healthy: see above. To switch it off: gcloud run services remove-iam-policy-binding valuation-mcp --region=$REGION --member=allUsers --role=roles/run.invoker" >&2; exit 1; }
 import json, sys

@@ -547,16 +547,31 @@ saved = pytest.mark.skipif(not (FOLDER / "index.json").exists(), reason="no save
 
 @saved
 def test_every_saved_filing_parses_and_its_shares_match_profit_over_eps():
+    from valuation_monitor.providers.skhynix import lacks_equity_page
+
     index = json.loads((FOLDER / "index.json").read_text(encoding="utf-8"))
     assert index and all((FOLDER / e["file"]).exists() for e in index)
+    reports = {(e["year"], e["quarter"]): e for e in index if e["kind"] == "report"}
+    without_equity = []
     for e in index:
         filing = Filing(f"SK Hynix {e['year']} Q{e['quarter']} " + ("earnings presentation" if e["kind"] == "presentation" else "consolidated financial statements"),
                         pd.Timestamp(e["published"]), e["url"], (FOLDER / e["file"]).read_bytes(), provisional=bool(e.get("provisional")))
+        previous = reports.get((e["year"] - 1, 4) if e["quarter"] == 1 else (e["year"], e["quarter"] - 1))
+        if e["kind"] == "presentation" and previous:  # as the provider attaches it (the equity estimate of a presentation without equity)
+            filing.attachments = {"previous_report": (FOLDER / previous["file"]).read_bytes()}
         a: Announcement = parse_announcement(filing, "skhynix_statements", KR)
         assert a.period == pd.Period(year=e["year"], quarter=e["quarter"], freq="Q")
         implied = a.values["profit"][0] / a.values["eps"][0]
-        assert abs(a.values["wa_shares"][0] / implied - 1) < 0.01, (e["year"], e["quarter"], implied)  # presentations: rounded, net profit incl. NCI
+        # reports within 1%; presentations within 2%: rounded to billions, and their net profit includes non-controlling interests while EPS does
+        # not (2023 Q4: a loss of 1,379 billion, EPS -1,972, so 699 million shares against 688)
+        assert abs(a.values["wa_shares"][0] / implied - 1) < (0.02 if e["kind"] == "presentation" else 0.01), (e["year"], e["quarter"], implied)
+        if "equity" not in a.values:
+            # only a presentation excerpt saved before the statement of cash flows was kept (2022 Q4), until the next update downloads it again
+            assert e["kind"] == "presentation" and lacks_equity_page(FOLDER / e["file"]) and not e.get("no_equity_page"), (e["year"], e["quarter"])
+            without_equity.append((e["year"], e["quarter"]))
+            continue
         assert a.values["equity"][0] > 0
+    assert without_equity in ([], [(2022, 4)])
 
 
 @saved

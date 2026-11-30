@@ -173,7 +173,9 @@
     "kind": "deck",
     "published": "2018-04-26T10:00:00",
     "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2018_1Q_conference_eng.pdf",
-    "unreadable": "the earnings call presentation has no attributable net profit, and the statements of 2017Q4 needed to estimate it are not saved"
+    "files": {
+      "deck": "2018Q1_2018_1Q_conference_eng.pdf"
+    }
   },
   {
     "year": 2018,
@@ -200,7 +202,9 @@
     "kind": "deck",
     "published": "2018-07-31T10:00:00",
     "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2018_2Q_conference_eng.pdf",
-    "unreadable": "the earnings call presentation has no attributable net profit, and the statements of 2018Q1 needed to estimate it are not saved"
+    "files": {
+      "deck": "2018Q2_2018_2Q_conference_eng.pdf"
+    }
   },
   {
     "year": 2018,
@@ -227,7 +231,9 @@
     "kind": "deck",
     "published": "2018-10-31T10:00:00",
     "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2018_3Q_conference_eng.pdf",
-    "unreadable": "the earnings call presentation has no attributable net profit, and the statements of 2018Q2 needed to estimate it are not saved"
+    "files": {
+      "deck": "2018Q3_2018_3Q_conference_eng.pdf"
+    }
   },
   {
     "year": 2018,
@@ -254,7 +260,9 @@
     "kind": "deck",
     "published": "2019-01-31T10:00:00",
     "url": "https://images.samsung.com/is/content/samsung/p5/global/ir/docs/2018_4Q_conference_eng.pdf",
-    "unreadable": "the earnings call presentation has no attributable net profit, and the statements of 2018Q3 needed to estimate it are not saved"
+    "files": {
+      "deck": "2018Q4_2018_4Q_conference_eng.pdf"
+    }
   },
   {
     "year": 2018,

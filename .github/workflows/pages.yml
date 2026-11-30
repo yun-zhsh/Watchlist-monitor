@@ -57,6 +57,8 @@ jobs:
         env:
           # Accessing SEC EDGAR requires identifying yourself: "program-name contact-email", set in the repository Secrets
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          # The OpenDART API key: when the Korean statements of SK Hynix were filed on DART (src/valuation_monitor/providers/dart.py); without it the update still runs
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: valuation-monitor-export --out _site --base-path "/${{ github.event.repository.name }}"
 
       - name: Check the size of the database

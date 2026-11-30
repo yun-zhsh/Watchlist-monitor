@@ -44,7 +44,7 @@ Cloud Storage bucket:  valuation.db (object)  ---->  Cloud Run service "valuatio
   "no new data". The GitHub Pages site can show the day earlier because it is exported in the same run that fetched the live price.
 - **Login** is handled by Identity-Aware Proxy (IAP): visitors sign in with a Google account, and only accounts you
   list can get in.
-- **Secrets**: `SEC_USER_AGENT` (your contact for SEC EDGAR) is kept in Secret Manager, never in the repository.
+- **Secrets**: `SEC_USER_AGENT` (your contact for SEC EDGAR) and `DART_API_KEY` (the OpenDART key, for the update job only) are kept in Secret Manager, never in the repository.
 
 Expected cost: a few cents to about one dollar a month (Cloud Run scales to zero when nobody is using it). The bucket holds
 the contents of `data/`: about 690 MB, measured 2026-11-27 (the original filings about 674 MB, the database about 16 MB). It also
@@ -118,11 +118,22 @@ cd Watchlist-monitor
 gcloud storage rsync data gs://$BUCKET --recursive
 ```
 
-## 3. Store the SEC identity as a secret
+## 3. Store the SEC identity and the OpenDART key as secrets
 
 ```bash
 printf '%s' "$SEC_UA" | gcloud secrets create sec-user-agent --data-file=-
 ```
+
+The OpenDART API key (registered at opendart.fss.or.kr) lets the update job look up when the Korean statements of SK Hynix were filed on
+DART (`providers/dart.py`). Type it at the prompt rather than on the command line, so it stays out of the shell history:
+
+```bash
+read -rs DART_KEY && printf '%s' "$DART_KEY" | gcloud secrets create dart-api-key --data-file=- && unset DART_KEY
+```
+
+Without this secret the job still runs (`scripts/deploy-cloud.sh` then deploys it without the key and says so), and a new SK Hynix report
+keeps the time of the earnings call until an update with the key looks up its filing time. When the GitHub workflow has the key, the job
+also takes the saved filing times from the repository mirror.
 
 ## 4. Service account for the job and the page
 
@@ -131,6 +142,7 @@ gcloud iam service-accounts create valuation-runner --display-name="Watchlist mo
 export SA=valuation-runner@${PROJECT_ID}.iam.gserviceaccount.com
 gcloud storage buckets add-iam-policy-binding gs://$BUCKET --member=serviceAccount:$SA --role=roles/storage.objectUser
 gcloud secrets add-iam-policy-binding sec-user-agent --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
+gcloud secrets add-iam-policy-binding dart-api-key --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
 ```
 
 ## 5. Build the image and deploy the update job
@@ -150,7 +162,7 @@ gcloud run jobs deploy valuation-update \
   --source . --region=$REGION \
   --service-account=$SA \
   --command=valuation-monitor-update \
-  --set-secrets=SEC_USER_AGENT=sec-user-agent:latest \
+  --set-secrets=SEC_USER_AGENT=sec-user-agent:latest,DART_API_KEY=dart-api-key:latest \
   --set-env-vars=VALUATION_DB_URI=gs://$BUCKET/valuation.db,VALUATION_FILINGS_MIRROR=https://raw.githubusercontent.com/yun-zhsh/Watchlist-monitor/main/data/filings \
   --add-volume=name=data,type=cloud-storage,bucket=$BUCKET \
   --add-volume-mount=volume=data,mount-path=/data \
@@ -279,6 +291,10 @@ Deploying is **not automatic**. The schedule of step 7 only refreshes the data o
 after a new deployment. The GitHub workflow publishes the GitHub Pages site only; it has no Google Cloud credentials.
 
 After code or `config.yaml` changes are merged into `main`, run these four steps in Cloud Shell, in this order:
+
+(Once, for a deployment made before the OpenDART key: create the secret `dart-api-key` as in step 3 and give the job's service account
+access to it, `gcloud secrets add-iam-policy-binding dart-api-key --member=serviceAccount:valuation-runner@${PROJECT_ID}.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor`
+with `PROJECT_ID` set as in step 1 of the setup; step 2 below then deploys the job with it.)
 
 1. Set the region (needed again whenever Cloud Shell is reopened):
 

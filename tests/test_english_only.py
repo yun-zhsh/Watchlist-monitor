@@ -3,7 +3,8 @@ see English only in code comments, docstrings, tests and documentation.
 
 The only places allowed to contain Chinese or Japanese are string literals that *read* the original filings: those of
 A-share companies in src/valuation_monitor/cn_patterns.py and the fixtures in tests/test_cn.py, those of Japanese companies
-(Kessan Tanshin) in src/valuation_monitor/jp_patterns.py and the fixtures in tests/test_jp.py. Their comments and
+(Kessan Tanshin) in src/valuation_monitor/jp_patterns.py and the fixtures in tests/test_jp.py, and the Korean report names of DART
+filings in src/valuation_monitor/kr_patterns.py and the fixtures in tests/test_kr_dart.py. Their comments and
 docstrings must still be English. The saved original PDFs (data/filings/*/*.pdf) are not checked: those of the A-share companies are Chinese,
 those of SHIFT Japanese, and those of SK Hynix (data/filings/000660.KS) may contain Korean footnotes; the index files and the database are checked.
 """
@@ -21,8 +22,8 @@ from valuation_monitor.web import export_site
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src" / "valuation_monitor"
 CJK = re.compile("[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
-ALLOWED_PYTHON = {SRC / "cn_patterns.py", SRC / "jp_patterns.py"}
-ALLOWED_LITERALS = ALLOWED_PYTHON | {ROOT / "tests" / "test_cn.py", ROOT / "tests" / "test_jp.py"}  # Chinese and Japanese string fixtures of the source filings
+ALLOWED_PYTHON = {SRC / "cn_patterns.py", SRC / "jp_patterns.py", SRC / "kr_patterns.py"}
+ALLOWED_LITERALS = ALLOWED_PYTHON | {ROOT / "tests" / "test_cn.py", ROOT / "tests" / "test_jp.py", ROOT / "tests" / "test_kr_dart.py"}  # Chinese, Japanese and Korean string fixtures of the source filings
 
 
 def docstring_nodes_of(tree):

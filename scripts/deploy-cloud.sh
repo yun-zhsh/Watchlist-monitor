@@ -47,10 +47,18 @@ BUILD_SECONDS=$((SECONDS - BUILD_START))
 
 if [ "$WHAT" = all ] || [ "$WHAT" = job ]; then
   phase "Deploy the update job"
+  # The OpenDART key (the filing times of the Korean statements, src/valuation_monitor/providers/dart.py) is given to the job only, and only once the
+  # secret exists (docs/deploy-google-cloud.md, step 3): without it the job still runs, and a new SK Hynix report keeps the time of the call.
+  JOB_SECRETS="SEC_USER_AGENT=sec-user-agent:latest"
+  if gcloud secrets describe dart-api-key >/dev/null 2>&1; then
+    JOB_SECRETS="${JOB_SECRETS},DART_API_KEY=dart-api-key:latest"
+  else
+    echo "WARNING: there is no secret dart-api-key, so the update job runs without the OpenDART key (see docs/deploy-google-cloud.md, step 3)" >&2
+  fi
   gcloud run jobs deploy valuation-update --image "${IMAGE}:${TAG}" --region "$REGION" \
     --service-account "$SA" \
     --command valuation-monitor-update \
-    --set-secrets SEC_USER_AGENT=sec-user-agent:latest \
+    --set-secrets "$JOB_SECRETS" \
     --set-env-vars "VALUATION_DB_URI=${DB},VALUATION_FILINGS_MIRROR=${FILINGS_MIRROR}" \
     --add-volume "name=data,type=cloud-storage,bucket=${BUCKET}" \
     --add-volume-mount volume=data,mount-path=/data \

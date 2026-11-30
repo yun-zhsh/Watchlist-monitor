@@ -247,12 +247,19 @@ def hynix_session(mirror_root: Path, with_q3_report: bool = False) -> FakeSessio
     return FakeSession(mirror_root, {"cdn.example"}, answers)
 
 
+DART_RECORDS = {
+    q: {"rcept_no": f"202608140{q}0001", "filed": f"2026-{8 if q == 2 else 11}-14T16:30:00", "timed": True, "kind": "quarterly report",
+        "note": f"the exact figures count from the filing of the Korean quarterly report on DART (2026-{8 if q == 2 else 11}-14 16:30 Korea time, receipt number 202608140{q}0001)"}
+    for q in (2, 3)
+}
+
+
 def mirror_entry(quarter: int, kind: str, provisional: bool = False) -> dict:
     when = {2: "2026-07-29T09:00:00", 3: "2026-10-28T09:00:00"}[quarter]
     url = CDN + (f"/attach/r{quarter}.pdf" if kind == "report" else f"/attach/deck2026{quarter}.pdf")
     entry = {"year": 2026, "quarter": quarter, "published": when, "time_note": NOTES["website"], "presentation": CDN + f"/attach/deck2026{quarter}.pdf",
              "kind": kind, "url": url, "file": f"2026Q{quarter}_{kind}.pdf"}
-    return entry | ({"provisional": provisional} if kind == "presentation" else {})
+    return entry | ({"provisional": provisional} if kind == "presentation" else {"dart": DART_RECORDS[quarter]})
 
 
 def write_mirror(root: Path, entries: list[dict]) -> Path:
@@ -265,35 +272,42 @@ def write_mirror(root: Path, entries: list[dict]) -> Path:
 
 
 def test_skhynix_refused_file_is_taken_from_the_mirror_quarter_by_quarter(tmp_path, capsys):
+    """The Cloud Run job: the file server refuses, and the job has no DART key: documents and DART filing times come from the mirror."""
     mirror_root = tmp_path / "mirror"
-    mirrored = write_mirror(mirror_root, [mirror_entry(2, "report")])  # the workflow has not saved the third quarter yet
+    q2 = [mirror_entry(2, "presentation"), mirror_entry(2, "report")]
+    mirrored = write_mirror(mirror_root, q2)  # the workflow has not saved the third quarter yet
     http = client(tmp_path, hynix_session(mirror_root))
     provider = SkHynixIrProvider(http, tmp_path / "filings", tmp_path / "no-list.csv", mirror=FilingsMirror(http, BASE))
     filings = provider.results_announcements("000660.KS", datetime(2014, 1, 1))
     err = capsys.readouterr().err
-    assert "2026Q2 refused by the IR website" in err and "2026Q2_report.pdf taken from the repository mirror" in err
-    assert "ERROR 000660.KS: 2026Q3 cannot be read" in err and "nor taken from the repository mirror" in err and err.count("ERROR") == 1
+    assert "2026Q2 report refused by the IR website" in err and "2026Q2_report.pdf taken from the repository mirror" in err
+    assert "2026Q2 DART filing time taken from the repository mirror" in err and "WARNING" not in err
+    assert "ERROR 000660.KS: 2026Q3 presentation cannot be read" in err and "nor taken from the repository mirror" in err and err.count("ERROR") == 1
     folder = tmp_path / "filings" / "000660.KS"
-    assert [f.title for f in filings] == ["SK Hynix 2026 Q2 consolidated financial statements"]
+    assert [(f.title, f.published, f.provisional, f.correction) for f in filings] == [
+        ("SK Hynix 2026 Q2 earnings presentation", pd.Timestamp("2026-07-29 09:00"), True, False),
+        ("SK Hynix 2026 Q2 consolidated financial statements", pd.Timestamp("2026-08-14 16:30"), False, True),
+    ]
     assert files_of(folder) == files_of(mirrored)
 
     # the workflow saves the third quarter's presentation (provisional): taken on the next update
-    write_mirror(mirror_root, [mirror_entry(2, "report"), mirror_entry(3, "presentation", provisional=True)])
+    write_mirror(mirror_root, [*q2, mirror_entry(3, "presentation", provisional=True)])
     filings = provider.results_announcements("000660.KS", datetime(2014, 1, 1))
-    assert [f.provisional for f in filings] == [False, True] and files_of(folder) == files_of(mirrored)
+    assert [f.provisional for f in filings] == [True, False, True] and files_of(folder) == files_of(mirrored)
 
     # unchanged in the mirror: the saved presentation is kept as it is
     capsys.readouterr()
     provider.results_announcements("000660.KS", datetime(2014, 1, 1))
     assert (folder / "2026Q3_presentation.pdf").exists() and "taken from the repository mirror" not in capsys.readouterr().err
 
-    # the report comes out and the workflow replaces the presentation with it: so does the job
-    write_mirror(mirror_root, [mirror_entry(2, "report"), mirror_entry(3, "report")])
-    (mirrored / "2026Q3_presentation.pdf").unlink()
+    # the report comes out and the workflow saves it next to the presentation: so does the job, with the same index
+    write_mirror(mirror_root, [*q2, mirror_entry(3, "presentation"), mirror_entry(3, "report")])
     http = client(tmp_path / "later", hynix_session(mirror_root, with_q3_report=True))  # (a new request cache: the board has changed)
     provider = SkHynixIrProvider(http, tmp_path / "filings", tmp_path / "no-list.csv", mirror=FilingsMirror(http, BASE))
     filings = provider.results_announcements("000660.KS", datetime(2014, 1, 1))
-    assert [f.provisional for f in filings] == [False, False] and files_of(folder) == files_of(mirrored)
+    assert [(f.provisional, f.correction) for f in filings] == [(True, False), (False, True), (True, False), (False, True)]
+    assert files_of(folder) == files_of(mirrored)
+    assert json.loads((folder / "index.json").read_text(encoding="utf-8")) == json.loads((mirrored / "index.json").read_text(encoding="utf-8"))
 
 
 def test_skhynix_no_filing_available_is_said_plainly(tmp_path, capsys):

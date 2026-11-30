@@ -12,9 +12,10 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, StreamObject
 
 from valuation_monitor.config import parse_config
-from valuation_monitor.filings import Announcement, PARSER_VERSIONS, parse_announcement
+from valuation_monitor.filings import PARSER_VERSIONS, PRELIMINARY_KINDS, Announcement, parse_announcement
 from valuation_monitor.market_calendar import KR, get_market
 from valuation_monitor.providers.base import Filing
+from valuation_monitor.providers.dart import DartError, DartFiling
 from valuation_monitor.providers.skhynix import (
     API,
     NOTES,
@@ -297,51 +298,173 @@ CALLS = [(2026, 1, "Apr 23, 2026/ 9:00 AM KST"), (2026, 2, "Jul 29, 2026/ 9:00 A
 SINCE = datetime(2014, 1, 1)
 
 
-def test_provider_saves_reports_and_the_latest_presentation_as_provisional(tmp_path):
-    reports = [(2026, "SK hynix_2026_1Q_Consolidated_Final.pdf", "/attach/r1.pdf"), (2026, "SK hynix Inc._2026_2Q_Consolidated_vf.pdf", "/attach/r2.pdf")]
-    files = {CDN + "/attach/r1.pdf": report_pdf(2026, 1), CDN + "/attach/r2.pdf": report_pdf(2026, 2), CDN + "/attach/deck20263.pdf": deck_pdf(2026, 3)}
-    http = FakeHttp(CALLS, reports, files)
-    provider = SkHynixIrProvider(http, tmp_path, tmp_path / "no-list.csv")
+class FakeDart:
+    """DART with the key: the filing of the Korean statements of each quarter that is filed already."""
+
+    def __init__(self, filed=None, error=None):
+        self.filed = dict(filed or {})
+        self.error = error
+        self.asked = []
+
+    def exact_filing(self, corp_code, year, quarter, today=None):
+        self.asked.append((year, quarter))
+        if self.error is not None:
+            raise self.error
+        when = self.filed.get((year, quarter))
+        return None if when is None else DartFiling(f"{year}0{quarter}15001234", "quarterly report", pd.Timestamp(when), True)
+
+
+DART_TIMES = {(2026, 1): "2026-05-15 16:14", (2026, 2): "2026-08-14 16:54", (2026, 3): "2026-11-16 16:20"}
+REPORTS_2026 = [(2026, "SK hynix_2026_1Q_Consolidated_Final.pdf", "/attach/r1.pdf"), (2026, "SK hynix Inc._2026_2Q_Consolidated_vf.pdf", "/attach/r2.pdf")]
+
+
+def files_2026():
+    return {CDN + "/attach/r1.pdf": report_pdf(2026, 1), CDN + "/attach/r2.pdf": report_pdf(2026, 2), **{CDN + f"/attach/deck2026{q}.pdf": deck_pdf(2026, q) for q in (1, 2, 3)}}
+
+
+def test_provider_saves_each_presentation_and_the_reports_count_from_their_dart_filing(tmp_path):
+    files = files_2026()
+    http, dart = FakeHttp(CALLS, REPORTS_2026, files), FakeDart({k: v for k, v in DART_TIMES.items() if k != (2026, 3)})
+    provider = SkHynixIrProvider(http, tmp_path, tmp_path / "no-list.csv", dart=dart)
+    provider.now = lambda: pd.Timestamp("2026-11-10")
     found = provider.results_announcements("000660.KS", SINCE)
-    assert [(f.title, f.published, f.provisional) for f in found] == [
-        ("SK Hynix 2026 Q1 consolidated financial statements", pd.Timestamp("2026-04-23 09:00"), False),
-        ("SK Hynix 2026 Q2 consolidated financial statements", pd.Timestamp("2026-07-29 09:00"), False),
-        ("SK Hynix 2026 Q3 earnings presentation", pd.Timestamp("2026-10-28 09:00"), True),
+    assert [(f.title, f.published, f.provisional, f.correction) for f in found] == [
+        ("SK Hynix 2026 Q1 earnings presentation", pd.Timestamp("2026-04-23 09:00"), True, False),
+        ("SK Hynix 2026 Q1 consolidated financial statements", pd.Timestamp("2026-05-15 16:14"), False, True),
+        ("SK Hynix 2026 Q2 earnings presentation", pd.Timestamp("2026-07-29 09:00"), True, False),
+        ("SK Hynix 2026 Q2 consolidated financial statements", pd.Timestamp("2026-08-14 16:54"), False, True),
+        ("SK Hynix 2026 Q3 earnings presentation", pd.Timestamp("2026-10-28 09:00"), True, False),
     ]
-    assert found[0].note.startswith(NOTES["website"]) and "review or audit report" in found[0].note
+    assert found[0].note == NOTES["website"]
+    assert found[1].note.startswith("the exact figures count from the filing of the Korean quarterly report on DART (2026-05-15 16:14 Korea time")
+    assert "review or audit report" in found[1].note and "until then those of the earnings presentation published 2026-04-23 09:00" in found[1].note
     folder = tmp_path / "000660.KS"
-    assert sorted(p.name for p in folder.iterdir()) == ["2026Q1_report.pdf", "2026Q2_report.pdf", "2026Q3_presentation.pdf", "index.json"]
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "2026Q1_presentation.pdf", "2026Q1_report.pdf", "2026Q2_presentation.pdf", "2026Q2_report.pdf", "2026Q3_presentation.pdf", "index.json"]
     assert len(PdfReader(folder / "2026Q2_report.pdf").pages) == 3  # the statements and the EPS note page only
-    q2 = parse_announcement(found[1], "skhynix_statements", get_market("KR"))
-    assert q2.values["revenue"] == [9_000_000, 8_000_000] and q2.values["wa_shares"] == [700.0, 700.0] and q2.note == found[1].note
-    q3 = parse_announcement(found[2], "skhynix_statements", get_market("KR"))
+    index = json.loads((folder / "index.json").read_text(encoding="utf-8"))
+    assert [(e["year"], e["quarter"], e["kind"], e.get("provisional")) for e in index] == [
+        (2026, 1, "presentation", False), (2026, 1, "report", None), (2026, 2, "presentation", False), (2026, 2, "report", None), (2026, 3, "presentation", True)]
+    assert index[1]["dart"] == {"rcept_no": "20260115001234", "filed": "2026-05-15T16:14:00", "timed": True, "kind": "quarterly report", "note": found[1].note.split("; ")[0]}
+    q2 = parse_announcement(found[3], "skhynix_statements", get_market("KR"))
+    assert q2.values["revenue"] == [9_000_000, 8_000_000] and q2.values["wa_shares"] == [700.0, 700.0] and q2.correction
+    q3 = parse_announcement(found[4], "skhynix_statements", get_market("KR"))
     assert q3.provisional and q3.values["equity"] == [51_000_000] and "non-controlling" in q3.series_notes["profit"]
-    # the report is out: it replaces the presentation, which is deleted; the saved reports are not downloaded again
-    http.boards[101] = reports_board(*reports, (2026, "SK hynix Inc._2026_3Q_Consolidated.pdf", "/attach/r3.pdf"))
+    assert provider.release_info("000660.KS") == {}  # every report counts from its own time
+    # the Q3 report is on the website before its Korean statements are on DART: the presentation stays in use, the report is not saved yet
+    http.boards[101] = reports_board(*REPORTS_2026, (2026, "SK hynix Inc._2026_3Q_Consolidated.pdf", "/attach/r3.pdf"))
     files[CDN + "/attach/r3.pdf"] = report_pdf(2026, 3)
     http.requests.clear()
+    assert provider.results_announcements("000660.KS", SINCE)[-1].title == "SK Hynix 2026 Q3 earnings presentation"
+    assert http.requests == [] and dart.asked[-1] == (2026, 3)
+    # filed on DART: the report is saved and counts from then; the presentation is kept; the saved documents are not downloaded again
+    dart.filed[(2026, 3)] = DART_TIMES[(2026, 3)]
     found = provider.results_announcements("000660.KS", SINCE)
-    assert [(f.title, f.provisional) for f in found][-1] == ("SK Hynix 2026 Q3 consolidated financial statements", False)
-    assert http.requests == [CDN + "/attach/r3.pdf"] and not (folder / "2026Q3_presentation.pdf").exists()
-    release = provider.release_info("000660.KS")[CDN + "/attach/r3.pdf"]
-    assert release.first_published == pd.Timestamp("2026-10-28 09:00") and release.first_url == CDN + "/attach/deck20263.pdf"
+    assert [(f.title, f.published, f.provisional) for f in found][-2:] == [
+        ("SK Hynix 2026 Q3 earnings presentation", pd.Timestamp("2026-10-28 09:00"), True),
+        ("SK Hynix 2026 Q3 consolidated financial statements", pd.Timestamp("2026-11-16 16:20"), False),
+    ]
+    assert http.requests == [CDN + "/attach/r3.pdf"] and (folder / "2026Q3_presentation.pdf").exists()
+
+
+def test_without_the_dart_key_the_report_keeps_the_call_time_until_a_run_with_the_key(tmp_path, capsys):
+    http = FakeHttp(CALLS[:2], REPORTS_2026, files_2026())
+    provider = SkHynixIrProvider(http, tmp_path, tmp_path / "no-list.csv")
+    found = provider.results_announcements("000660.KS", SINCE)
+    assert [(f.title, f.published, f.provisional, f.correction) for f in found] == [
+        ("SK Hynix 2026 Q1 consolidated financial statements", pd.Timestamp("2026-04-23 09:00"), False, False),
+        ("SK Hynix 2026 Q2 consolidated financial statements", pd.Timestamp("2026-07-29 09:00"), False, False),
+    ]
+    assert "keep the time of the call for now" in found[0].note
+    err = capsys.readouterr().err
+    assert "WARNING 000660.KS: no DART API key (DART_API_KEY is not set)" in err and "2026Q1, 2026Q2" in err and "ERROR" not in err
+    release = provider.release_info("000660.KS")[CDN + "/attach/r2.pdf"]
+    assert release.first_published == pd.Timestamp("2026-07-29 09:00") and release.first_url == CDN + "/attach/deck20262.pdf"
+    # an update with the key looks the filing times up: the reports then count from them, and nothing is downloaded again
+    http.requests.clear()
+    keyed = SkHynixIrProvider(http, tmp_path, tmp_path / "no-list.csv", dart=FakeDart(DART_TIMES))
+    found = keyed.results_announcements("000660.KS", SINCE)
+    assert [(f.published, f.provisional, f.correction) for f in found] == [
+        (pd.Timestamp("2026-04-23 09:00"), True, False), (pd.Timestamp("2026-05-15 16:14"), False, True),
+        (pd.Timestamp("2026-07-29 09:00"), True, False), (pd.Timestamp("2026-08-14 16:54"), False, True),
+    ]
+    assert http.requests == [] and "WARNING" not in capsys.readouterr().err
+
+
+def test_a_dart_failure_is_one_error_and_the_rest_is_fetched(tmp_path, capsys):
+    dart = FakeDart(error=DartError("the OpenDART filing list failed (HTTPError, HTTP 500)", 500))
+    provider = SkHynixIrProvider(FakeHttp(CALLS, REPORTS_2026, files_2026()), tmp_path, tmp_path / "no-list.csv", dart=dart)
+    provider.now = lambda: pd.Timestamp("2026-11-10")
+    found = provider.results_announcements("000660.KS", SINCE)
+    assert [(f.title, f.provisional) for f in found] == [(f"SK Hynix 2026 Q{q} earnings presentation", True) for q in (1, 2, 3)]
+    err = capsys.readouterr().err
+    assert err.count("ERROR") == 1 and "ERROR 000660.KS: 2026Q1 DART filing time cannot be looked up" in err and dart.asked == [(2026, 1)]
+    # the next update asks again and saves the reports
+    dart.error, dart.filed = None, DART_TIMES
+    assert [f.correction for f in provider.results_announcements("000660.KS", SINCE)] == [False, True, False, True, False]
+
+
+def test_a_report_not_filed_on_dart_long_after_the_quarter_keeps_the_call_time(tmp_path, capsys):
+    provider = SkHynixIrProvider(FakeHttp(CALLS[:1], REPORTS_2026[:1], files_2026()), tmp_path, tmp_path / "no-list.csv", dart=FakeDart())
+    provider.now = lambda: pd.Timestamp("2026-05-01")
+    assert [f.title for f in provider.results_announcements("000660.KS", SINCE)] == ["SK Hynix 2026 Q1 earnings presentation"]
+    assert "not on DART yet" in capsys.readouterr().err
+    provider.now = lambda: pd.Timestamp("2026-12-01")
+    found = provider.results_announcements("000660.KS", SINCE)
+    assert [(f.title, f.published) for f in found] == [("SK Hynix 2026 Q1 consolidated financial statements", pd.Timestamp("2026-04-23 09:00"))]
+    assert "WARNING 000660.KS: no DART filing of the 2026Q1 statements was found" in capsys.readouterr().err
+
+
+def test_a_presentation_the_parser_cannot_read_leaves_the_report_at_the_call_time(tmp_path, capsys):
+    calls = [(2015, 4, "Jan 26, 2016")]
+    files = {CDN + "/attach/r4.pdf": report_pdf(2015, 4), CDN + "/attach/deck20154.pdf": text_pdf([["KRW Billion EPS (KRW) 1,000 Revenue 1"]])}
+    reports = [(2015, "SKhynix2015_Consolidate_Audit_Report_en.pdf", "/attach/r4.pdf")]
+    folder = tmp_path / "000660.KS"
+    folder.mkdir()
+    entry = {"year": 2015, "quarter": 4, "published": "2016-01-26T15:30:00", "time_note": NOTES["date"], "presentation": CDN + "/attach/deck20154.pdf",
+             "kind": "report", "url": CDN + "/attach/r4.pdf", "file": "2015Q4_report.pdf"}
+    (folder / "index.json").write_text(json.dumps([entry]), encoding="utf-8")
+    (folder / "2015Q4_report.pdf").write_bytes(files[CDN + "/attach/r4.pdf"])
+    dart = FakeDart({(2015, 4): "2016-02-23 15:30"})
+    http = FakeHttp(calls, reports, files)
+    provider = SkHynixIrProvider(http, tmp_path, tmp_path / "no-list.csv", dart=dart)
+    found = provider.results_announcements("000660.KS", SINCE)
+    assert [(f.title, f.published, f.correction) for f in found] == [("SK Hynix 2015 Q4 consolidated financial statements", pd.Timestamp("2016-01-26 15:30"), False)]
+    assert "in a layout the program does not read" in found[0].note and "cannot be read" in capsys.readouterr().err
+    index = json.loads((folder / "index.json").read_text(encoding="utf-8"))
+    assert index == [{**entry, "presentation_unreadable": True}] and dart.asked == []
+    http.requests.clear()
+    provider.results_announcements("000660.KS", SINCE)
+    assert http.requests == []  # not tried again
+    # the same quarter fetched from scratch: the report is saved all the same, and that is not an error
+    fresh = SkHynixIrProvider(FakeHttp(calls, reports, files), tmp_path / "fresh", tmp_path / "no-list.csv", dart=dart)
+    assert [(f.title, f.published) for f in fresh.results_announcements("000660.KS", SINCE)] == [("SK Hynix 2015 Q4 consolidated financial statements", pd.Timestamp("2016-01-26 15:30"))]
+    assert "ERROR" not in capsys.readouterr().err
+    assert json.loads((tmp_path / "fresh" / "000660.KS" / "index.json").read_text(encoding="utf-8"))[0]["presentation_unreadable"]
 
 
 def test_a_failing_document_is_an_error_for_its_quarter_only(tmp_path, capsys):
-    reports = [(2026, "SK hynix_2026_1Q_Consolidated.pdf", "/attach/r1.pdf"), (2026, "SK hynix_2026_2Q_Consolidated.pdf", "/attach/r2.pdf")]
-    files = {CDN + "/attach/r1.pdf": report_pdf(2026, 1), CDN + "/attach/r2.pdf": report_pdf(2026, 2), CDN + "/attach/deck20263.pdf": deck_pdf(2026, 3)}
-    provider = SkHynixIrProvider(FakeHttp(CALLS, reports, files, broken=[CDN + "/attach/r1.pdf"]), tmp_path, tmp_path / "no-list.csv")
+    files = files_2026()
+    provider = SkHynixIrProvider(FakeHttp(CALLS, REPORTS_2026, files, broken=[CDN + "/attach/r1.pdf"]), tmp_path, tmp_path / "no-list.csv", dart=FakeDart(DART_TIMES))
     found = provider.results_announcements("000660.KS", SINCE)
-    assert [f.title.split(" ")[2:4] for f in found] == [["2026", "Q2"], ["2026", "Q3"]]
-    assert "ERROR 000660.KS: 2026Q1 cannot be read" in capsys.readouterr().err
+    assert [(f.title.split(" ")[2:4], f.correction) for f in found] == [
+        (["2026", "Q1"], False), (["2026", "Q2"], False), (["2026", "Q2"], True), (["2026", "Q3"], False)]
+    err = capsys.readouterr().err
+    assert "ERROR 000660.KS: 2026Q1 report cannot be read" in err and err.count("ERROR") == 1
     index = json.loads((tmp_path / "000660.KS" / "index.json").read_text(encoding="utf-8"))
-    assert [(e["year"], e["quarter"]) for e in index] == [(2026, 2), (2026, 3)]  # what was fetched is saved
+    assert [(e["year"], e["quarter"], e["kind"]) for e in index] == [(2026, 1, "presentation"), (2026, 2, "presentation"), (2026, 2, "report"), (2026, 3, "presentation")]
     # a report whose text cannot be parsed is not saved either (nothing would read it later), and is tried again on the next update
     files[CDN + "/attach/r1.pdf"] = report_pdf(2026, 1, eps="W 2,000")
-    provider = SkHynixIrProvider(FakeHttp(CALLS, reports, files), tmp_path, tmp_path / "no-list.csv")
-    assert len(provider.results_announcements("000660.KS", SINCE)) == 2 and "ERROR 000660.KS: 2026Q1" in capsys.readouterr().err
+    provider = SkHynixIrProvider(FakeHttp(CALLS, REPORTS_2026, files), tmp_path, tmp_path / "no-list.csv", dart=FakeDart(DART_TIMES))
+    assert len(provider.results_announcements("000660.KS", SINCE)) == 4 and "ERROR 000660.KS: 2026Q1 report" in capsys.readouterr().err
     files[CDN + "/attach/r1.pdf"] = report_pdf(2026, 1)
-    assert len(provider.results_announcements("000660.KS", SINCE)) == 3
+    assert len(provider.results_announcements("000660.KS", SINCE)) == 5
+    # a presentation that cannot be downloaded: the report of its quarter waits for it
+    other = tmp_path / "other"
+    provider = SkHynixIrProvider(FakeHttp(CALLS[:1], REPORTS_2026[:1], files, broken=[CDN + "/attach/deck20261.pdf"]), other, tmp_path / "no-list.csv", dart=FakeDart(DART_TIMES))
+    with pytest.raises(RuntimeError, match="no SK Hynix filing is available"):
+        provider.results_announcements("000660.KS", SINCE)
+    assert "ERROR 000660.KS: 2026Q1 presentation cannot be read" in capsys.readouterr().err
 
 
 def test_saved_quarters_are_used_when_the_website_cannot_be_reached(tmp_path):
@@ -410,7 +533,7 @@ def test_provisional_note_names_the_presentation(tmp_path):
 def test_config_and_source():
     stock = parse_config({"stocks": [{"symbol": "000660.KS", "name": "SK Hynix", "filing_format": "skhynix_statements", "metrics": ["pe", "ps", "pb"]}]}).stocks[0]
     assert (stock.market, stock.filing_format) == ("KR", "skhynix_statements")
-    assert stock.filing_source.startswith("SK Hynix IR website") and PARSER_VERSIONS["skhynix_statements"] == 1
+    assert stock.filing_source.startswith("SK Hynix IR website") and PARSER_VERSIONS["skhynix_statements"] == 2
     assert parse_config({"stocks": [{"symbol": "005930.KS", "name": "Samsung Electronics"}]}).stocks[0].filing_source.startswith("Samsung")
     with pytest.raises(ValueError, match="does not match market"):
         parse_config({"stocks": [{"symbol": "2395.TW", "filing_format": "skhynix_statements"}]})
@@ -440,3 +563,104 @@ def test_saved_scanned_quarters_come_from_the_presentations():
     index = json.loads((FOLDER / "index.json").read_text(encoding="utf-8"))
     permanent = {(e["year"], e["quarter"]) for e in index if e["kind"] == "presentation" and not e.get("provisional")}
     assert {(2015, 1), (2016, 3), (2016, 4), (2017, 1), (2017, 2), (2018, 1), (2019, 1)} <= permanent
+
+
+# --- the presentation and the report in the history (filings.build_history) ---
+
+
+def hynix(period, published, quarterly, values, provisional=False, correction=False, basis=""):
+    return Announcement(pd.Period(period, freq="Q"), pd.Timestamp(published), f"https://cdn.example/{period}-{published[:10]}", "KRW", quarterly, values, "KR",
+                        provisional, basis, correction=correction)
+
+
+def test_a_fourth_quarter_report_after_its_presentation_counts_from_its_own_time():
+    from valuation_monitor.filings import build_history
+
+    quarter = lambda p, d, eps, eq: hynix(p, d, True, {"revenue": [100.0, 90.0], "profit": [7.0, 6.0], "eps": [10.0, 9.0], "wa_shares": [0.7, 0.7], "equity": [eq, 800.0]})  # noqa: E731
+    parsed = [
+        quarter("2022Q1", "2022-04-27 09:00", 10.0, 900.0), quarter("2022Q2", "2022-07-27 09:00", 10.0, 950.0), quarter("2022Q3", "2022-10-26 09:00", 10.0, 1000.0),
+        # the presentation: the quarter's own figures, no equity
+        hynix("2022Q4", "2023-02-01 09:00", True, {"revenue": [101.0], "profit": [7.1], "eps": [10.2], "wa_shares": [0.7]}, provisional=True),
+        # the audit report from the DART filing time: the full year, with the full-year shares
+        hynix("2022Q4", "2023-03-10 17:34", False, {"revenue": [400.0, 360.0], "profit": [28.4, 24.0], "eps": [40.6, 36.0], "wa_shares": [0.7, 0.7], "equity": [1100.0, 800.0]},
+              correction=True, basis="full year"),
+    ]
+    history = build_history(parsed, preliminary_kind=PRELIMINARY_KINDS["skhynix_statements"])
+    rows = history.ttm.set_index("published")
+    early, exact = rows.loc["2023-02-01 09:00"], rows.loc["2023-03-10 17:34"]
+    assert early["eps_ttm"] == 40.2 and pd.isna(early["equity"])  # no equity until the report (but see test_the_one_exception_...)
+    assert exact["eps_ttm"] == 40.6 and exact["equity"] == 1100.0 and exact["available_date"] == pd.Timestamp("2023-03-11")
+    early_detail = next(d for d in history.ttm_detail if d["published"] == "2023-02-01 09:00")
+    assert early_detail["provisional"]
+    exact_detail = next(d for d in history.ttm_detail if d["published"] == "2023-03-10 17:34")
+    assert not exact_detail["provisional"] and exact_detail["shares_basis"] == "full year" and exact_detail["shares_source"] == "derived"
+    q4 = history.quarters["eps"][pd.Period("2022Q4", freq="Q")]
+    assert q4.value == pytest.approx(10.6) and q4.note == "from the report published 2023-03-10 17:34; first published as 10.2 (earnings presentation)"
+    assert q4.in_use(pd.Timestamp("2023-03-10")).value == 10.2
+
+
+def test_a_report_published_after_a_later_quarter_of_its_year_is_refused():
+    """Never the case with the DART filing times (every Korean report is filed before the next call); kept as an error rather than guessed."""
+    from valuation_monitor.filings import build_history
+
+    values = {"revenue": [100.0, 90.0], "profit": [7.0, 6.0], "eps": [10.0, 9.0], "equity": [900.0, 800.0]}
+    parsed = [
+        hynix("2024Q1", "2024-04-25 09:00", True, values, provisional=True),
+        hynix("2024Q2", "2024-07-25 09:00", True, values),
+        hynix("2024Q1", "2024-08-08 16:00", True, {**values, "eps": [10.5, 9.0]}, correction=True),
+    ]
+    with pytest.raises(ValueError, match="a correction published after a later quarter of the same fiscal year is not supported"):
+        build_history(parsed, preliminary_kind=PRELIMINARY_KINDS["skhynix_statements"])
+
+
+def test_the_report_after_its_presentation_still_cross_checks_the_prior_year():
+    """The report counts from its own time as a correction of the presentation, and its prior-year column is still compared with the figure published a
+    year earlier (SK Hynix's restatements: 2020Q1 profit 648,154 first published, 632,890 restated), as for a filing of its own."""
+    from valuation_monitor.filings import build_history
+
+    def pair(period, call, filed, profit, prior):
+        own = {"revenue": [100.0], "profit": [profit], "eps": [profit / 0.7]}
+        exact = {"revenue": [100.0, 90.0], "profit": [profit, prior], "eps": [profit / 0.7, prior / 0.7], "equity": [900.0, 800.0]}
+        return [hynix(period, call, True, own, provisional=True), hynix(period, filed, True, exact, correction=True)]
+
+    parsed = [*pair("2020Q1", "2020-04-23 09:00", "2020-05-15 17:05", 648.154, 1.0), *pair("2021Q1", "2021-04-28 09:00", "2021-05-17 14:48", 700.0, 632.890)]
+    history = build_history(parsed, preliminary_kind=PRELIMINARY_KINDS["skhynix_statements"])
+    q = history.quarters["profit"][pd.Period("2020Q1", freq="Q")]
+    assert [o.value for o in q.observations] == [648.154, 632.890]  # the presentation (the report repeats it: no new value), the next year's report
+    assert any(d.startswith("Net profit attributable to owners 2020Q1 differs between filings") for d in history.discrepancies())
+    assert pd.Period("2019Q1", freq="Q") in history.quarters["revenue"]  # a period known only from a report's prior-year column
+
+
+def test_the_one_exception_the_2022q4_equity_of_the_report_from_the_call(tmp_path):
+    """The maintainer's single exception to strict point in time (EQUITY_FROM_REPORT): the 2022 Q4 presentation gives no equity, so the 2022 Q4
+    report's equity is used from the call, noted wherever the PB calculation is shown; its other figures keep their own times."""
+    from valuation_monitor.audit import explain
+    from valuation_monitor.providers.skhynix import EQUITY_FROM_REPORT
+    from valuation_monitor.store import EarningsStore
+
+    assert EQUITY_FROM_REPORT == {(2022, 4)}
+    no_equity = text_pdf([["Earnings Results"], ["(Unit : KRW Billion) '22 Q4 '22 Q3 '21 Q4 Q/Q Y/Y", "Revenue 9,500 9,000 8,000 +6% +19%",
+                                                 "Net Profit 1,450 1,400 700 +4% +107%", "EPS (KRW) Basic 2,070 2,000 1,000 Diluted 2,060 1,990 990",
+                                                 "Shares Outstanding (Mil. Shares) Basic 700 700 700 Diluted 701 701 701"]])
+    calls = [(2022, 3, "Oct 26, 2022/ 9:00 AM KST"), (2022, 4, "Feb 1, 2023/ 9:00 AM KST"), (2023, 1, "Apr 26, 2023/ 9:00 AM KST")]
+    reports = [(2022, "SK hynix_2022_3Q_Consolidated.pdf", "/attach/r3.pdf"), (2022, "SK hynix_FY22 Audit Report_Consolidated.pdf", "/attach/r4.pdf"),
+               (2023, "SK hynix_2023_1Q_Consolidated.pdf", "/attach/r5.pdf")]
+    files = {CDN + "/attach/r3.pdf": report_pdf(2022, 3), CDN + "/attach/r4.pdf": report_pdf(2022, 4), CDN + "/attach/r5.pdf": report_pdf(2023, 1),
+             CDN + "/attach/deck20223.pdf": deck_pdf(2022, 3), CDN + "/attach/deck20224.pdf": no_equity, CDN + "/attach/deck20231.pdf": deck_pdf(2023, 1)}
+    dart = FakeDart({(2022, 3): "2022-11-14 16:12", (2022, 4): "2023-03-10 17:34", (2023, 1): "2023-05-15 16:06"})
+    filings = SkHynixIrProvider(FakeHttp(calls, reports, files), tmp_path, tmp_path / "no-list.csv", dart=dart).results_announcements("000660.KS", SINCE)
+    note = "as a maintainer exception, the equity of the 2022 Q4 report (its Korean statements filed on DART 2023-03-10 17:34) is used from the call"
+    q4 = [f for f in filings if "2022 Q4" in f.title]
+    assert [(f.title, f.provisional, "equity_report" in f.attachments, note in f.note) for f in q4] == [
+        ("SK Hynix 2022 Q4 earnings presentation", True, True, True), ("SK Hynix 2022 Q4 consolidated financial statements", False, False, False)]
+    assert all("equity_report" not in f.attachments for f in filings if "2022 Q4" not in f.title)  # one quarter only
+    history = EarningsStore(tmp_path).load("000660.KS", filings, pd.Series(dtype=float), fmt="skhynix_statements", market=KR)
+    for again in (False, True):  # parsed, then read from the saved results
+        if again:
+            history = EarningsStore(tmp_path).load("000660.KS", filings, pd.Series(dtype=float), fmt="skhynix_statements", market=KR)
+        rows = history.ttm.set_index("published")
+        assert rows.loc["2023-02-01 09:00", "equity"] == 50_000_000 == rows.loc["2023-03-10 17:34", "equity"]  # the report's, from the call
+        detail = next(d for d in history.ttm_detail if d["published"] == "2023-02-01 09:00")
+        assert note in detail["equity_note"] and note in " ".join(explain("book_value_per_share", detail))
+        eps = history.quarters["eps"][pd.Period("2022Q4", freq="Q")]
+        assert (eps.value, eps.published) == (2070, pd.Timestamp("2023-02-01 09:00"))  # the other figures: the presentation's, at the call (none of the report's)

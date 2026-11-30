@@ -119,24 +119,40 @@ def test_every_saved_statement_parses():
 
 @pytestmark_saved
 def test_every_saved_deck_parses_and_is_close_to_its_statements():
-    """The decks of 2018 on, against the exact figures of their quarter where those are saved: revenue and net profit are rounded to KRW 0.01 or
-    0.1 trillion (at most 0.7% here), EPS is exact, equity an estimate (at most 0.3%)."""
+    """The decks of 2018 on, parsed as the provider gives them (with the statements of the earlier quarters, see earlier_statements), against the
+    exact figures of their quarter where those are saved: revenue and net profit are rounded to KRW 0.01 or 0.1 trillion (at most 0.7% here), EPS
+    is exact, equity an estimate (at most 0.3%). The 2018 decks give no attributable net profit and no EPS: their estimates are within 2.1% (a
+    single quarter; the full year 2018 within 0.4%), their EPS compared on the share basis of the statements (the split of May 2018)."""
+    from valuation_monitor.providers.samsung import earlier_statements
+
     index = saved_index()
     statements = {(e["year"], e["quarter"]): e for e in index if e["kind"] == "statements"}
     decks = [e for e in index if e["kind"] == "deck" and not e.get("unreadable")]
-    assert decks
+    assert decks and not [e for e in index if e["kind"] == "deck" and e.get("unreadable")]
+    estimated = []
     for e in decks:
         y, q = e["year"], e["quarter"]
         prev = statements[(y - 1, 4) if q == 1 else (y, q - 1)]
-        d = parse_kifrs_deck(f"Samsung Electronics {q}Q {y} x", (FOLDER / e["files"]["deck"]).read_bytes(), (FOLDER / prev["files"]["bs"]).read_bytes())
+        d = parse_kifrs_deck(f"Samsung Electronics {q}Q {y} x", (FOLDER / e["files"]["deck"]).read_bytes(), (FOLDER / prev["files"]["bs"]).read_bytes(),
+                             earlier_statements(FOLDER, y, q, statements))
         assert d.period == pd.Period(year=y, quarter=q, freq="Q") and d.quarterly == (q != 4)
-        assert {"revenue", "equity"} <= d.values.keys() and ({"profit", "eps"} <= d.values.keys()) == (y >= 2019)
-        if (y, q) in statements:
-            x = parsed(y, q)
-            for key, values in d.values.items():
-                limit = {"revenue": 0.001, "profit": 0.01, "eps": 0, "equity": 0.005}[key]
-                for a, b in zip(values, x.values[key]):  # this period and the same period last year
-                    assert abs(a / b - 1) <= limit, (y, q, key, a, b)
+        assert {"revenue", "profit", "eps", "equity"} <= d.values.keys()
+        assert bool(d.notes) == (y == 2018) and all(n == kifrs.ESTIMATE_NOTE for n in (d.notes or {}).values())
+        if (y, q) not in statements:
+            continue
+        x = parsed(y, q)
+        if d.notes:  # the estimate: this period only
+            estimated.append((y, q))
+            assert abs(d.values["profit"][0] / x.values["profit"][0] - 1) <= (0.004 if q == 4 else 0.021), (y, q)
+            exact_shares = x.values["profit"][0] / x.values["eps"][0]
+            assert abs(d.values["eps"][0] * d.values["wa_shares"][0] / exact_shares / x.values["eps"][0] - 1) <= 0.021, (y, q)
+            assert abs(d.values["revenue"][0] / x.values["revenue"][0] - 1) <= 0.001 and abs(d.values["equity"][0] / x.values["equity"][0] - 1) <= 0.005, (y, q)
+            continue
+        for key, values in d.values.items():
+            limit = {"revenue": 0.001, "profit": 0.01, "eps": 0, "equity": 0.005}[key]
+            for a, b in zip(values, x.values[key]):  # this period and the same period last year
+                assert abs(a / b - 1) <= limit, (y, q, key, a, b)
+    assert estimated in ([], [(2018, 1), (2018, 2), (2018, 3), (2018, 4)])
 
 
 @pytestmark_saved

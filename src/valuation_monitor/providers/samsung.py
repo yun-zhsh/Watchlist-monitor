@@ -62,6 +62,7 @@ EARLIER_RULE_NOTE = (
     "the figures of these statements count from the earnings call, before the English statements were uploaded (the rule kept for 2014 to 2017, "
     "whose call presentations are not read: the maintainer's decision)"
 )
+REPLACED_NOTE = "its figures are replaced by those of the statements filed on DART {filed:%Y-%m-%d %H:%M} (Korea time)"
 CALL_TIME_NOTES = {
     "unreadable": "the earnings call presentation of this quarter cannot be read, so the figures of these statements count from the earnings call, before they were uploaded",
     "no_dart": "the DART filing time of the Korean statements is not recorded (no API key when they were saved), so their figures count from the earnings call, before they were uploaded",
@@ -220,8 +221,10 @@ class SamsungIrProvider:
                 prev = statements.get(previous_quarter(e["year"], e["quarter"]))
                 if prev is None:
                     continue  # the equity estimate needs the previous quarter's statements
-                f = self._deck_filing(folder, e, prev)
+                f = self._deck_filing(folder, e, prev, statements)
                 if role == "early":
+                    exact = statements[(e["year"], e["quarter"])]
+                    f.note = REPLACED_NOTE.format(filed=pd.Timestamp(exact["dart"]["filed"]))
                     early[(e["year"], e["quarter"])] = f
                 else:
                     filings.append(f)
@@ -234,13 +237,24 @@ class SamsungIrProvider:
         return sorted(filings + list(early.values()), key=lambda f: f.published)
 
     @staticmethod
-    def _deck_filing(folder: Path, e: dict, prev: dict) -> Filing:
+    def _deck_filing(folder: Path, e: dict, prev: dict, statements: dict) -> Filing:
+        """The deck, with the previous quarter's statement of financial position (the equity estimate) and the statements of the earlier quarters
+        that an estimate of its attributable net profit and EPS needs (kifrs.estimate_from_net_profit: only the 2018 decks use them)."""
+        year, quarter = e["year"], e["quarter"]
+        previous = previous_quarter(year, quarter)
+        needed = [previous] + ([(previous[0], q) for q in (1, 2, 3)] if previous[1] == 4 else []) + ([(year, q) for q in (1, 2, 3)] if quarter == 4 else [])
+        attachments = {"previous_bs": (folder / prev["files"]["bs"]).read_bytes()}
+        for y, q in needed:
+            if (s := statements.get((y, q))) is not None:
+                attachments[f"soi {y}Q{q}"] = (folder / s["files"]["soi"]).read_bytes()
+                if s["files"].get("note"):
+                    attachments[f"note {y}Q{q}"] = (folder / s["files"]["note"]).read_bytes()
         return Filing(
             title=f"Samsung Electronics {e['quarter']}Q {e['year']} {EARLY_KIND}",
             published=pd.Timestamp(e["published"]),
             url=e["url"],
             content=(folder / e["files"]["deck"]).read_bytes(),
-            attachments={"previous_bs": (folder / prev["files"]["bs"]).read_bytes()},
+            attachments=attachments,
             provisional=True,
         )
 

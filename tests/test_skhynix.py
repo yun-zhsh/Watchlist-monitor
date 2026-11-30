@@ -335,7 +335,8 @@ def test_provider_saves_each_presentation_and_the_reports_count_from_their_dart_
         ("SK Hynix 2026 Q2 consolidated financial statements", pd.Timestamp("2026-08-14 16:54"), False, True),
         ("SK Hynix 2026 Q3 earnings presentation", pd.Timestamp("2026-10-28 09:00"), True, False),
     ]
-    assert found[0].note == NOTES["website"]
+    assert found[0].note == NOTES["website"] + "; its figures are replaced by those of the report, from the filing of its Korean statements on DART 2026-05-15 16:14 (Korea time)"
+    assert found[4].note == NOTES["website"]  # no report yet
     assert found[1].note.startswith("the exact figures count from the filing of the Korean quarterly report on DART (2026-05-15 16:14 Korea time")
     assert "review or audit report" in found[1].note and "until then those of the earnings presentation published 2026-04-23 09:00" in found[1].note
     folder = tmp_path / "000660.KS"
@@ -533,7 +534,7 @@ def test_provisional_note_names_the_presentation(tmp_path):
 def test_config_and_source():
     stock = parse_config({"stocks": [{"symbol": "000660.KS", "name": "SK Hynix", "filing_format": "skhynix_statements", "metrics": ["pe", "ps", "pb"]}]}).stocks[0]
     assert (stock.market, stock.filing_format) == ("KR", "skhynix_statements")
-    assert stock.filing_source.startswith("SK Hynix IR website") and PARSER_VERSIONS["skhynix_statements"] == 2
+    assert stock.filing_source.startswith("SK Hynix IR website") and PARSER_VERSIONS["skhynix_statements"] == 3
     assert parse_config({"stocks": [{"symbol": "005930.KS", "name": "Samsung Electronics"}]}).stocks[0].filing_source.startswith("Samsung")
     with pytest.raises(ValueError, match="does not match market"):
         parse_config({"stocks": [{"symbol": "2395.TW", "filing_format": "skhynix_statements"}]})
@@ -631,17 +632,20 @@ def test_the_report_after_its_presentation_still_cross_checks_the_prior_year():
     assert pd.Period("2019Q1", freq="Q") in history.quarters["revenue"]  # a period known only from a report's prior-year column
 
 
-def test_the_one_exception_the_2022q4_equity_of_the_report_from_the_call(tmp_path):
-    """The maintainer's single exception to strict point in time (EQUITY_FROM_REPORT): the 2022 Q4 presentation gives no equity, so the 2022 Q4
-    report's equity is used from the call, noted wherever the PB calculation is shown; its other figures keep their own times."""
+def test_a_presentation_without_equity_estimates_it_from_its_cash_flows_until_the_report(tmp_path):
+    """No exception to strict point in time: the 2022 Q4 presentation gives no equity, so it is estimated from what was public at the call (the 2022 Q3
+    report's equity + net profit + dividends paid + share repurchases of the presentation's statement of cash flows), noted wherever the PB
+    calculation is shown, and replaced by the 2022 Q4 report from its DART filing time ("first published as")."""
     from valuation_monitor.audit import explain
-    from valuation_monitor.providers.skhynix import EQUITY_FROM_REPORT
+    from valuation_monitor.skhynix import EQUITY_ESTIMATE_NOTE
     from valuation_monitor.store import EarningsStore
 
-    assert EQUITY_FROM_REPORT == {(2022, 4)}
     no_equity = text_pdf([["Earnings Results"], ["(Unit : KRW Billion) '22 Q4 '22 Q3 '21 Q4 Q/Q Y/Y", "Revenue 9,500 9,000 8,000 +6% +19%",
                                                  "Net Profit 1,450 1,400 700 +4% +107%", "EPS (KRW) Basic 2,070 2,000 1,000 Diluted 2,060 1,990 990",
-                                                 "Shares Outstanding (Mil. Shares) Basic 700 700 700 Diluted 701 701 701"]])
+                                                 "Shares Outstanding (Mil. Shares) Basic 700 700 700 Diluted 701 701 701"],
+                          ["Statement of Cash Flows (Unit : KRW Billion) '22 Q4 '22 Q3 '21 Q4 Beginning Cash Balance** 7,212 7,496 10,013",
+                           "CF from Operating Activities 1,204 3,738 5,907 Net Profit (Loss) 1,450 1,400 700 D&A* 3,691 3,566 2,796",
+                           "CF from Financing Activities 2,719 847 3,412 Dividend Payout (206) (206) (5) Share Repurchase (4) 3 5 Ending Cash Balance 6,409"]])
     calls = [(2022, 3, "Oct 26, 2022/ 9:00 AM KST"), (2022, 4, "Feb 1, 2023/ 9:00 AM KST"), (2023, 1, "Apr 26, 2023/ 9:00 AM KST")]
     reports = [(2022, "SK hynix_2022_3Q_Consolidated.pdf", "/attach/r3.pdf"), (2022, "SK hynix_FY22 Audit Report_Consolidated.pdf", "/attach/r4.pdf"),
                (2023, "SK hynix_2023_1Q_Consolidated.pdf", "/attach/r5.pdf")]
@@ -649,18 +653,41 @@ def test_the_one_exception_the_2022q4_equity_of_the_report_from_the_call(tmp_pat
              CDN + "/attach/deck20223.pdf": deck_pdf(2022, 3), CDN + "/attach/deck20224.pdf": no_equity, CDN + "/attach/deck20231.pdf": deck_pdf(2023, 1)}
     dart = FakeDart({(2022, 3): "2022-11-14 16:12", (2022, 4): "2023-03-10 17:34", (2023, 1): "2023-05-15 16:06"})
     filings = SkHynixIrProvider(FakeHttp(calls, reports, files), tmp_path, tmp_path / "no-list.csv", dart=dart).results_announcements("000660.KS", SINCE)
-    note = "as a maintainer exception, the equity of the 2022 Q4 report (its Korean statements filed on DART 2023-03-10 17:34) is used from the call"
-    q4 = [f for f in filings if "2022 Q4" in f.title]
-    assert [(f.title, f.provisional, "equity_report" in f.attachments, note in f.note) for f in q4] == [
-        ("SK Hynix 2022 Q4 earnings presentation", True, True, True), ("SK Hynix 2022 Q4 consolidated financial statements", False, False, False)]
-    assert all("equity_report" not in f.attachments for f in filings if "2022 Q4" not in f.title)  # one quarter only
+    assert len(PdfReader(tmp_path / "000660.KS" / "2022Q4_presentation.pdf").pages) == 2  # the statement of cash flows is kept
+    estimate = 50_000_000 + (1_450 - 206 - 4) * 1_000  # the 2022 Q3 report's equity + net profit + dividends + repurchases (payments negative)
     history = EarningsStore(tmp_path).load("000660.KS", filings, pd.Series(dtype=float), fmt="skhynix_statements", market=KR)
     for again in (False, True):  # parsed, then read from the saved results
         if again:
             history = EarningsStore(tmp_path).load("000660.KS", filings, pd.Series(dtype=float), fmt="skhynix_statements", market=KR)
         rows = history.ttm.set_index("published")
-        assert rows.loc["2023-02-01 09:00", "equity"] == 50_000_000 == rows.loc["2023-03-10 17:34", "equity"]  # the report's, from the call
+        assert rows.loc["2023-02-01 09:00", "equity"] == estimate and rows.loc["2023-03-10 17:34", "equity"] == 50_000_000
         detail = next(d for d in history.ttm_detail if d["published"] == "2023-02-01 09:00")
-        assert note in detail["equity_note"] and note in " ".join(explain("book_value_per_share", detail))
-        eps = history.quarters["eps"][pd.Period("2022Q4", freq="Q")]
-        assert (eps.value, eps.published) == (2070, pd.Timestamp("2023-02-01 09:00"))  # the other figures: the presentation's, at the call (none of the report's)
+        assert EQUITY_ESTIMATE_NOTE in detail["equity_note"] and EQUITY_ESTIMATE_NOTE in " ".join(explain("book_value_per_share", detail))
+        equity = history.quarters["equity"][pd.Period("2022Q4", freq="Q")]
+        assert equity.in_use(pd.Timestamp("2023-03-09")).value == estimate
+        assert equity.note == f"from the report published 2023-03-10 17:34; first published as {estimate:,.0f} (earnings presentation)"
+    # a presentation that gives its equity is not estimated
+    q3 = next(f for f in filings if f.title == "SK Hynix 2022 Q3 earnings presentation")
+    assert parse_announcement(q3, "skhynix_statements", KR).series_notes["equity"] != EQUITY_ESTIMATE_NOTE
+
+
+def test_an_excerpt_saved_without_the_cash_flow_page_is_downloaded_again(tmp_path):
+    no_equity = [["Earnings Results"], ["(Unit : KRW Billion) '22 Q4 '22 Q3 '21 Q4 Q/Q Y/Y", "Revenue 9,500 9,000 8,000 +6% +19%",
+                                        "Net Profit 1,450 1,400 700 +4% +107%", "EPS (KRW) Basic 2,070 2,000 1,000 Diluted 2,060 1,990 990",
+                                        "Shares Outstanding (Mil. Shares) Basic 700 700 700 Diluted 701 701 701"]]
+    cash_flow = ["Statement of Cash Flows (Unit : KRW Billion) '22 Q4 '22 Q3 '21 Q4 Beginning Cash Balance** 7,212 7,496 10,013",
+                 "Net Profit (Loss) 1,450 1,400 700 Dividend Payout (206) (206) (5) Share Repurchase (4) 3 5 Ending Cash Balance 6,409"]
+    calls = [(2022, 4, "Feb 1, 2023/ 9:00 AM KST")]
+    http = FakeHttp(calls, [], {CDN + "/attach/deck20224.pdf": text_pdf(no_equity + [cash_flow])})
+    provider = SkHynixIrProvider(http, tmp_path, tmp_path / "no-list.csv")
+    provider.results_announcements("000660.KS", SINCE)
+    folder = tmp_path / "000660.KS"
+    (folder / "2022Q4_presentation.pdf").write_bytes(text_pdf(no_equity))  # as an earlier version saved it: the income statement page only
+    http.requests.clear()
+    provider.results_announcements("000660.KS", SINCE)
+    assert http.requests == [CDN + "/attach/deck20224.pdf"] and len(PdfReader(folder / "2022Q4_presentation.pdf").pages) == 2
+    index = json.loads((folder / "index.json").read_text(encoding="utf-8"))
+    assert not any(e.get("no_equity_page") for e in index)
+    http.requests.clear()
+    provider.results_announcements("000660.KS", SINCE)
+    assert not any("deck" in u for u in http.requests)  # not downloaded again

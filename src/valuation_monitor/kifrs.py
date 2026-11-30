@@ -148,7 +148,8 @@ def parse_kifrs(title: str, soi: bytes, bs: bytes, note: bytes | None = None) ->
 # rule of the time of the call for the English statements, the maintainer's decision). Its layouts differ:
 #   - 2018 to 2022: the income statement table is extracted as all its numbers first, row by row, and the row labels after them, so the rows are read
 #     by their position (sales, cost of sales, gross profit, SG&A, R&D, operating profit, three non-operating rows, profit before tax, income tax,
-#     net profit, then from 2019 on profit attributable to owners of the parent and basic EPS); 2018 has neither of the last two rows;
+#     net profit, then from 2019 on profit attributable to owners of the parent and basic EPS); 2018 has neither of the last two rows, so its
+#     attributable net profit and EPS are estimated (see estimate_from_net_profit);
 #   - from 2023 on: each label is followed by its numbers.
 # The columns are named in the table header (e.g. "1Q '18", "Q4 '22", "4Q23", "FY '18", "2024") and their order changes between years, so each column
 # is read by its name. Amounts are in KRW trillions (two decimals up to 2024, one from 2025 on in the fourth quarter and from 2025 on), EPS in KRW.
@@ -257,7 +258,7 @@ def income_rows(page: str) -> tuple[list[tuple], dict[str, list[float]]]:
     for c in range(len(columns)):  # the rows are read by their position: check that they are the rows meant
         if abs(row["revenue"][c] - row["cost"][c] - row["gross"][c]) > ROUNDING or abs(row["before_tax"][c] - row["tax"][c] - row["net"][c]) > ROUNDING:
             raise ValueError("the rows of the income statement table of the earnings call presentation do not add up (the layout may have changed)")
-    return columns, {k: row[k] for k in ("revenue", "profit", "eps") if k in row}
+    return columns, {k: row[k] for k in ("revenue", "net", "profit", "eps") if k in row}
 
 
 def deck_equity(page: str, year: int, quarter: int, previous_total: float) -> float:
@@ -278,6 +279,76 @@ def deck_equity(page: str, year: int, quarter: int, previous_total: float) -> fl
     raise ValueError(f"the equity in the earnings call presentation ({token}) is not close to that of the previous quarter's statements")
 
 
+# The decks of 2018 give net profit only including non-controlling interests, and no EPS. Their attributable net profit and EPS are estimated
+# here, the one place of this rule, from figures public at the call (the statements of the earlier quarters, filed on DART before it):
+#   attributable net profit = the deck's net profit x the owners' share of the net profit of the previous quarter (its statements);
+#   EPS = that / the weighted average shares of the previous quarter, which are also the shares of the estimate.
+# For the fourth quarter (full-year figures) the full-year net profit is estimated the same way, and the full-year EPS and shares are made up as
+# for exact data: the first three quarters' exact EPS plus the fourth quarter's estimate (its net profit: the full year minus the exact first
+# three quarters, over the third quarter's shares); the shares day-weighted, the fourth quarter's being the third quarter's. Across a split (the
+# 50-for-1 split of May 2018) the earlier quarters' EPS and shares are first put on the share basis of the latest of them (on_basis_of).
+# The statements replace the estimate from their own DART filing time ("first published as X"), like every figure of a deck.
+SPLIT_RATIO_MIN = 1.5  # a ratio of share counts of two quarters beyond this is a split
+ESTIMATE_NOTE = "estimate from the earnings presentation (total net profit x the previous quarter's owners' share; previous quarter's shares)"
+TOTAL_PROFIT_RE = re.compile(rf"Profit for the (?:period|year) (?P<a>{AMT}) (?P<b>{AMT})")
+
+
+def statement_figures(title: str, soi: bytes, note: bytes | None) -> dict[str, float]:
+    """This period's attributable net profit, total net profit (millions of KRW), basic EPS and weighted average shares (millions; implied by
+    profit / EPS when the note is missing) of a set of statements; the full year for a fourth quarter."""
+    income = read_text(soi)
+    profit, eps = pair(PROFIT_RE, income, "Profit attributable to owners of the parent")[0], pair(EPS_RE, income, "Basic EPS")[0]
+    shares = None
+    if note is not None and (raw := parse_weighted_shares(note)):
+        shares = (scale_to_millions(raw, profit / eps) or [None])[0]
+    return {"profit": profit, "total": pair(TOTAL_PROFIT_RE, income, f"Profit for the period ({title})")[0], "eps": eps, "shares": shares or profit / eps}
+
+
+def quarter_days(year: int, quarter: int) -> int:
+    period = pd.Period(year=year, quarter=quarter, freq="Q")
+    return (period.end_time.normalize() - period.start_time).days + 1
+
+
+def on_basis_of(figures: dict[str, float], shares: float) -> dict[str, float]:
+    """A quarter's figures on the share basis of a later quarter with `shares`: a split in between shows as a whole-number ratio of the share
+    counts (buybacks change them by a few percent at most)."""
+    ratio = shares / figures["shares"]
+    if 1 / SPLIT_RATIO_MIN < ratio < SPLIT_RATIO_MIN:
+        return figures
+    factor = round(ratio) if ratio > 1 else 1 / round(1 / ratio)
+    return {**figures, "eps": figures["eps"] / factor, "shares": figures["shares"] * factor}
+
+
+def single_quarter(figures: dict[tuple[int, int], dict], year: int, quarter: int) -> dict[str, float]:
+    """A quarter's own figures: the fourth quarter's are the full year minus the first three quarters (the shares day-weighted)."""
+    if quarter != 4:
+        return figures[(year, quarter)]
+    year_figures = figures[(year, 4)]
+    first = [on_basis_of(figures[(year, q)], year_figures["shares"]) for q in (1, 2, 3)]
+    days = [quarter_days(year, q) for q in (1, 2, 3, 4)]
+    out = {k: year_figures[k] - sum(f[k] for f in first) for k in ("profit", "total", "eps")}
+    out["shares"] = (year_figures["shares"] * sum(days) - sum(f["shares"] * d for f, d in zip(first, days))) / days[3]
+    return out
+
+
+def estimate_from_net_profit(year: int, quarter: int, net: float, figures: dict[tuple[int, int], dict]) -> dict[str, list[float]]:
+    """The estimated attributable net profit, EPS and shares of a deck with net profit `net` (millions of KRW; the full year for a fourth quarter),
+    from the statements of the earlier quarters (`figures`, see statement_figures). See the rule above."""
+    previous = (year - 1, 4) if quarter == 1 else (year, quarter - 1)
+    try:
+        prev = single_quarter(figures, *previous)
+        first = [on_basis_of(figures[(year, q)], prev["shares"]) for q in (1, 2, 3)] if quarter == 4 else []
+    except KeyError as e:
+        raise ValueError(f"the earnings call presentation has no attributable net profit, and the statements of {e.args[0][0]}Q{e.args[0][1]} needed to estimate it are not saved") from None
+    profit = net * prev["profit"] / prev["total"]
+    if quarter != 4:
+        return {"profit": [profit], "eps": [profit / prev["shares"]], "wa_shares": [prev["shares"]]}
+    fourth = profit - sum(f["profit"] for f in first)
+    days = [quarter_days(year, q) for q in (1, 2, 3, 4)]
+    shares = (sum(f["shares"] * d for f, d in zip(first, days)) + prev["shares"] * days[3]) / sum(days)
+    return {"profit": [profit], "eps": [sum(f["eps"] for f in first) + fourth / prev["shares"]], "wa_shares": [shares]}
+
+
 def pick(columns: list[tuple], values: list[float], *names: tuple, what: str) -> list[float]:
     try:
         return [values[columns.index(n)] for n in names]
@@ -285,11 +356,12 @@ def pick(columns: list[tuple], values: list[float], *names: tuple, what: str) ->
         raise ValueError(f"the earnings call presentation has no column for {what} (the layout may have changed)") from None
 
 
-def parse_kifrs_deck(title: str, deck: bytes, previous_bs: bytes) -> Parsed:
+def parse_kifrs_deck(title: str, deck: bytes, previous_bs: bytes, statements: dict[tuple[int, int], tuple[bytes, bytes | None]] | None = None) -> Parsed:
     """The quarter's results in the earnings call presentation (before the auditors' review; from the call until the exact figures are filed).
 
     Revenue and net profit are only precise to 0.01 or 0.1 trillion KRW; EPS is the exact KRW figure. The decks of 2018 have no net profit attributable to
-    the owners of the parent and no EPS: only revenue and equity are taken from them. The equity in the presentation includes non-controlling
+    the owners of the parent and no EPS: they are estimated from the statements of the earlier quarters (`statements`: {(year, quarter): (soi, note)},
+    see estimate_from_net_profit), noted with each figure. The equity in the presentation includes non-controlling
     interests; equity attributable to the parent is estimated with the "attributable / total" ratio of the previous quarter's statements
     (non-controlling interests are only 2-3%, so it changes little).
     Q4 is handled like the annual report as full-year cumulative figures (this year, last year), and the single quarter is obtained by the program as full year minus the first three quarters,
@@ -315,9 +387,14 @@ def parse_kifrs_deck(title: str, deck: bytes, previous_bs: bytes) -> Parsed:
     else:
         names, what = (("Q", year, quarter), ("Q", year - 1, quarter), ("Q",) + ((year - 1, 4) if quarter == 1 else (year, quarter - 1))), "the quarters compared"
     values = {k: [v * (1 if k == "eps" else TRILLION) for v in pick(columns, rows[k], *names, what=what)] for k in ("revenue", "profit", "eps") if k in rows}
-    if "profit" in values and "eps" in values:
+    notes = {}
+    if "profit" not in values:
+        figures = {(y, q): statement_figures(f"{q}Q {y}", soi, note) for (y, q), (soi, note) in (statements or {}).items()}
+        values.update(estimate_from_net_profit(year, quarter, pick(columns, rows["net"], names[0], what=what)[0] * TRILLION, figures))
+        notes = {"profit": ESTIMATE_NOTE, "eps": ESTIMATE_NOTE}
+    if "profit" in values and "eps" in values and not notes:  # (the deck's own figures; an estimate's shares are those of the previous statements)
         for p, e in zip(values["profit"], values["eps"]):
             if not SHARES_RANGE[0] <= p * 1e6 / e <= SHARES_RANGE[1]:
                 raise ValueError(f"net profit / EPS in the earnings call presentation ({p * 1e6 / e:,.0f} shares) is not Samsung's share count (the layout may have changed)")
     values["equity"] = equity
-    return Parsed("KRW", values, pd.Period(year=year, quarter=quarter, freq="Q"), quarterly=quarter != 4)
+    return Parsed("KRW", values, pd.Period(year=year, quarter=quarter, freq="Q"), quarterly=quarter != 4, notes=notes)

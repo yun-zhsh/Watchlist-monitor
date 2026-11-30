@@ -189,6 +189,35 @@ DECKS = {
 }
 
 
+def statement_text(profit: str, total: str, eps: str) -> bytes:
+    return f"Profit for the period {total} 1,000,000 Profit attributable to owners of the parent {profit} 1,000,000 Earnings per share (in Korean won) - Basic {eps} 100".encode()
+
+
+# The figures of the statements of 2018 (the first quarter on the shares before the 50-for-1 split of May 2018); without the EPS note page the
+# shares are implied (net profit / EPS)
+STATEMENTS_2018 = {
+    (2018, 1): (statement_text("11,611,833", "11,688,544", "85,435"), None),
+    (2018, 2): (statement_text("10,981,547", "11,043,412", "1,617"), None),
+    (2018, 3): (statement_text("12,967,428", "13,150,715", "1,909"), None),
+}
+
+
+def test_the_2018_estimate_of_net_profit_and_eps(deck_texts):
+    """The rule of kifrs.estimate_from_net_profit, step by step, with the figures of 2018."""
+    figures = {k: kifrs.statement_figures(str(k), soi, note) for k, (soi, note) in STATEMENTS_2018.items()}
+    q3 = kifrs.estimate_from_net_profit(2018, 3, 13_150_000, {k: v for k, v in figures.items() if k != (2018, 3)})
+    assert q3["profit"] == pytest.approx([13_150_000 * 10_981_547 / 11_043_412])  # the deck's net profit x the owners' share of 2018Q2
+    assert q3["wa_shares"] == pytest.approx([10_981_547 / 1_617]) and q3["eps"] == pytest.approx([q3["profit"][0] / (10_981_547 / 1_617)])
+    year = kifrs.estimate_from_net_profit(2018, 4, 44_340_000, figures)
+    fourth = year["profit"][0] - (11_611_833 + 10_981_547 + 12_967_428)
+    shares_q3 = 12_967_428 / 1_909
+    assert year["eps"] == pytest.approx([85_435 / 50 + 1_617 + 1_909 + fourth / shares_q3])  # the first quarter put on the shares after the split
+    days = [90, 91, 92, 92]
+    assert year["wa_shares"] == pytest.approx([(11_611_833 / 85_435 * 50 * 90 + 10_981_547 / 1_617 * 91 + shares_q3 * 92 + shares_q3 * 92) / sum(days)])
+    with pytest.raises(ValueError, match="statements of 2018Q2 needed to estimate it are not saved"):
+        kifrs.estimate_from_net_profit(2018, 3, 13_150_000, {})
+
+
 def previous_bs(total: float, nci: float) -> bytes:
     return f"Total equity {total:,.0f} 1,000,000 Non-controlling interests {nci:,.0f} 10,000".encode()
 
@@ -203,7 +232,7 @@ def deck_texts(monkeypatch):
 @pytest.mark.parametrize(
     "quarter, values",
     [
-        ("4Q 2018", {"revenue": [243_770_000, 239_580_000]}),  # the full years; no profit, no EPS
+        ("4Q 2018", {"revenue": [243_770_000, 239_580_000], "profit": [44_340_000 * 12_967_428 / 13_150_715], "eps": [6436.2], "wa_shares": [6793.0]}),  # estimated
         ("3Q 2020", {"revenue": [66_960_000, 62_000_000, 52_970_000], "profit": [9_270_000, 6_110_000, 5_490_000], "eps": [1364, 899, 808]}),
         ("1Q 2023", {"revenue": [63_750_000, 77_780_000, 70_460_000], "profit": [1_400_000, 11_130_000, 23_500_000], "eps": [206, 1638, 3460]}),
         ("2Q 2024", {"revenue": [74_070_000, 60_010_000, 71_920_000], "profit": [9_640_000, 1_550_000, 6_620_000], "eps": [1419, 228, 975]}),
@@ -212,11 +241,12 @@ def deck_texts(monkeypatch):
 def test_deck_layouts_since_2018(deck_texts, quarter, values):
     """Each value as [this period, same period last year, previous quarter] (the fourth quarter: [this year, last year]), whatever the column order."""
     equity = {"4Q 2018": 247_753_200, "3Q 2020": 276_136_100, "1Q 2023": 359_799_400, "2Q 2024": 383_526_700}[quarter]
-    p = parse_kifrs_deck(f"Samsung Electronics {quarter} x", f"deck {quarter}".encode(), previous_bs(equity * 0.98, equity * 0.98 * 0.03))
+    p = parse_kifrs_deck(f"Samsung Electronics {quarter} x", f"deck {quarter}".encode(), previous_bs(equity * 0.98, equity * 0.98 * 0.03), STATEMENTS_2018)
     assert p.quarterly == (not quarter.startswith("4Q"))
     assert {k: v for k, v in p.values.items() if k != "equity"}.keys() == values.keys()
     for key, expected in values.items():
-        assert p.values[key] == pytest.approx(expected)
+        assert p.values[key] == pytest.approx(expected, rel=1e-4)
+    assert (p.notes or {}) == ({"profit": kifrs.ESTIMATE_NOTE, "eps": kifrs.ESTIMATE_NOTE} if quarter == "4Q 2018" else {})
     assert p.values["equity"] == pytest.approx([equity * 0.97])  # total equity (KRW billions; 1Q 2023 without its decimal point) by the attributable ratio
 
 
@@ -294,7 +324,7 @@ def decks_read(monkeypatch):
     """Every deck reads (an excerpt is the deck itself), except one whose name is in the returned set."""
     unreadable = set()
     monkeypatch.setattr(kifrs, "deck_excerpt", lambda pdf: None if any(n.encode() in pdf for n in unreadable) else pdf)
-    monkeypatch.setattr(kifrs, "parse_kifrs_deck", lambda title, deck, bs: None)
+    monkeypatch.setattr(kifrs, "parse_kifrs_deck", lambda title, deck, bs, statements=None: None)
     return unreadable
 
 
@@ -323,6 +353,7 @@ def test_decks_count_from_the_call_and_statements_from_their_dart_filing(tmp_pat
         ("3Q 2018 earnings call presentation", "2018-10-31 10:00", True, False),  # no statements yet: provisional
     ]
     assert found[0].note == EARLIER_RULE_NOTE
+    assert found[1].note == "its figures are replaced by those of the statements filed on DART 2018-05-15 16:32 (Korea time)" and found[5].note == ""
     assert "receipt number 20180115000123" in found[2].note and "until then those of the earnings call presentation" in found[2].note
     assert found[1].attachments["previous_bs"] == b"%PDF 2017_con_quarter04_bs.pdf"
     index = json.loads((tmp_path / "005930.KS" / "index.json").read_text(encoding="utf-8"))
@@ -452,7 +483,7 @@ def test_the_statements_correct_the_deck_from_their_dart_time_in_the_history(tmp
 
     deck = kifrs.Parsed("KRW", {"revenue": [74_000_000.0, 74_566_317.0, 79_140_000.0], "profit": [71_000_000.0, 4_934_034.0, 0.0], "eps": [10800.0, 737.0, 0.0],
                                 "equity": [560_000_000.0]}, pd.Period("2026Q2"), True)
-    monkeypatch.setattr("valuation_monitor.filings.parse_kifrs_deck", lambda title, content, bs: deck)
+    monkeypatch.setattr("valuation_monitor.filings.parse_kifrs_deck", lambda title, content, bs, statements: deck)
     found = SamsungIrProvider(Offline(), tmp_path).results_announcements("005930.KS", datetime(2025, 6, 1))
     assert summary(found)[-2:] == [("2Q 2026 earnings call presentation", "2026-07-30 10:00", True, False),
                                    ("2Q 2026 consolidated financial statements", "2026-08-14 16:54", False, True)]

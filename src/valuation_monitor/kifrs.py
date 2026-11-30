@@ -289,6 +289,11 @@ def deck_equity(page: str, year: int, quarter: int, previous_total: float) -> fl
 # 50-for-1 split of May 2018) the earlier quarters' EPS and shares are first put on the share basis of the latest of them (on_basis_of).
 # The statements replace the estimate from their own DART filing time ("first published as X"), like every figure of a deck.
 SPLIT_RATIO_MIN = 1.5  # a ratio of share counts of two quarters beyond this is a split
+class MissingStatements(ValueError):
+    """A deck's estimate needs statements of earlier quarters that are not saved (yet): the deck is not unreadable."""
+
+
+MISSING_STATEMENTS = "the earnings call presentation has no attributable net profit, and the statements of"  # the start of its message
 ESTIMATE_NOTE = "estimate from the earnings presentation (total net profit x the previous quarter's owners' share; previous quarter's shares)"
 TOTAL_PROFIT_RE = re.compile(rf"Profit for the (?:period|year) (?P<a>{AMT}) (?P<b>{AMT})")
 
@@ -339,7 +344,7 @@ def estimate_from_net_profit(year: int, quarter: int, net: float, figures: dict[
         prev = single_quarter(figures, *previous)
         first = [on_basis_of(figures[(year, q)], prev["shares"]) for q in (1, 2, 3)] if quarter == 4 else []
     except KeyError as e:
-        raise ValueError(f"the earnings call presentation has no attributable net profit, and the statements of {e.args[0][0]}Q{e.args[0][1]} needed to estimate it are not saved") from None
+        raise MissingStatements(f"{MISSING_STATEMENTS} {e.args[0][0]}Q{e.args[0][1]} needed to estimate it are not saved") from None
     profit = net * prev["profit"] / prev["total"]
     if quarter != 4:
         return {"profit": [profit], "eps": [profit / prev["shares"]], "wa_shares": [prev["shares"]]}

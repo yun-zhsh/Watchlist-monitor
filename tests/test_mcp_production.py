@@ -157,7 +157,10 @@ def test_samsung_between_the_call_and_the_dart_filing(real_service):
         assert record["period"] == "2026Q2" and record["preliminary"] is True and record["published"] == "2026-07-30 10:00"
         assert record["filing_url"].endswith("2026_2Q_conference_eng.pdf") and "figures_document" not in record  # the deck itself
         q2 = next(c for c in later["sources"]["components"] if c["period"] == "2026Q2")
-        assert q2["first_published"] == "2026-08-14 16:54" and q2["note"].endswith("(earnings call presentation)")
+        assert q2["value"] == 10849 and q2["first_published"] == "2026-07-30 10:00"  # the deck's EPS is the exact one: the statements change nothing
+        sales = real_service.valuation("005930.KS", "ps", 5, "2026-10-20")
+        revenue = next(c for c in sales["sources"]["components"] if c["period"] == "2026Q2" and c["item"] == "Revenue")
+        assert revenue["first_published"] == "2026-08-14 16:54" and revenue["note"].endswith("first published as 171,500,000 (earnings call presentation)")
     else:
         assert record["period"] == "2026Q2" and record["preliminary"] is True and record["filing_url"] is None
         assert any("no recorded publication day" in w for w in during["warnings"])

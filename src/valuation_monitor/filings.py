@@ -120,7 +120,7 @@ SERIES_LABELS = {
     "equity": "Equity attributable to owners",
     "wa_shares": "Weighted average shares",
 }
-PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 4, "cn_report": 9, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 2, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
+PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 5, "cn_report": 9, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 3, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
 SUPPLEMENT_FORMAT = "adjusted_eps_release"  # the layout of a supplementary document (XP's press release, see release_eps.py); its parse results carry their own version
 SUPPLEMENT_PARSER_VERSION = 1  # add 1 when the rules of release_eps.py change (or those of tsmc_release.parse_slides, which reads TSMC's supplementary slides); and of infosys.parse_statements (Infosys's IFRS statements)
 SUPPLEMENT_SERIES = ("non_ifrs_eps", "equity")  # what a supplementary document may add: XP's press release its Non-GAAP EPS, TSMC's slides (until 2019) the equity
@@ -154,11 +154,11 @@ TTM_COLUMNS = [
 
 
 PROVISIONAL_NOTES = {
-    "KR": "comes from the earnings call presentation (before the external review; revenue and net profit are only precise to KRW 0.1 trillion and equity is an estimate); it is replaced automatically when the English financial statements are out",
+    "KR": "comes from the earnings call presentation (before the external review; revenue and net profit are only precise to KRW 0.01 or 0.1 trillion, equity is an estimate, and the presentations of 2018 have no net profit attributable to the owners and no EPS); it is replaced automatically by the figures of the English financial statements, from the time the Korean statements are filed on DART",
     "CN": "comes from the express report (not audited by the accounting firm, so it may differ slightly from the final report numbers); it is replaced automatically when the report is out",
     "*": "is preliminary and is replaced automatically when the official report is out",
 }
-PRELIMINARY_KINDS = {"cn_report": "express report", "skhynix_statements": "earnings presentation"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
+PRELIMINARY_KINDS = {"cn_report": "express report", "skhynix_statements": "earnings presentation", "kifrs_statements": "earnings call presentation"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
 PROVISIONAL_FORMAT_NOTES = {  # a layout whose preliminary data differs from that of the other stocks of its market; used instead of PROVISIONAL_NOTES
     "skhynix_statements": "comes from the earnings presentation (before the auditors' review; revenue, net profit and equity in KRW billions, net profit and equity including non-controlling interests); it is replaced automatically by the figures of the English report, from the time the Korean statements are filed on DART",
 }
@@ -397,6 +397,23 @@ FORMATS = {"highlights": parse_highlights, "statements": parse_statements, "trav
 FILING_FORMATS = {*FORMATS, "press_release", "us_press_release", "us_gaap_statements", "ifrs_statements", "sap_ifrs", "kifrs_statements", "cn_report", "tesla_update", "jp_tanshin", "tifrs_statements", "cvm_statements", "tsmc_release", "baidu_release", "skhynix_statements", "infosys_ifrs"}  # plus US HTML press releases (6-K of JD; 8-K of US companies), IFRS statements (6-K of XP and SAP), Samsung English financial statements, A-share reports and Tesla's Update decks; Advantech's Taiwan-IFRS statements; the statements Brazilian companies deliver to CVM (TOTVS); TSMC's earnings releases and slides; Infosys's IFRS USD press releases and statements
 
 
+def previous_title(title: str) -> str:
+    """The title of the report of the quarter before that of an SK Hynix presentation ("SK Hynix 2022 Q4 earnings presentation" -> "SK Hynix 2022 Q3 consolidated financial statements")."""
+    m = re.search(r"(20\d\d) Q([1-4])", title)
+    year, quarter = (int(m.group(1)) - 1, 4) if m.group(2) == "1" else (int(m.group(1)), int(m.group(2)) - 1)
+    return f"SK Hynix {year} Q{quarter} consolidated financial statements"
+
+
+def deck_statements(attachments: dict[str, bytes]) -> dict[tuple[int, int], tuple[bytes, bytes | None]]:
+    """The statements of earlier quarters attached to a Samsung deck ("soi 2017Q4", "note 2017Q4"; see providers/samsung.py): {(year, quarter): (soi, note)}."""
+    out = {}
+    for key, content in attachments.items():
+        if key.startswith("soi "):
+            year, quarter = int(key[4:8]), int(key[9])
+            out[(year, quarter)] = (content, attachments.get(f"note {key[4:]}"))
+    return out
+
+
 def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market = HK, non_gaap: str | None = None) -> Announcement:
     """Parse one earnings filing; values stay as in the filing (amounts converted to millions, EPS to yuan; not adjusted for splits).
 
@@ -433,13 +450,12 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
             filing.provisional, "", PERIOD_END_SHARES, filing.note, correction=filing.correction,
         )
     if fmt == "skhynix_statements":  # SK Hynix: review or audit report, or earnings presentation; keeps the explanation of the publication time
-        parsed = parse_skhynix_deck(filing.title, filing.content) if "presentation" in filing.title else parse_skhynix_report(filing.title, filing.content)
-        if "equity_report" in filing.attachments:  # the one exception to strict point in time (providers/skhynix.EQUITY_FROM_REPORT): the report's equity from the call
-            if "equity" in parsed.values:
-                raise ValueError(f"{filing.url}: the presentation gives the equity, so the report's is not to be used from the call")
-            report = parse_skhynix_report(filing.title.replace("earnings presentation", "consolidated financial statements"), filing.attachments["equity_report"])
-            parsed.values["equity"] = report.values["equity"][:1]
-            parsed = parsed._replace(notes={**(parsed.notes or {}), "equity": filing.attachments["equity_note"].decode("utf-8")})
+        if "presentation" in filing.title:
+            parsed = parse_skhynix_deck(filing.title, filing.content)
+            if "equity" not in parsed.values and (previous := filing.attachments.get("previous_report")):  # its equity is estimated (skhynix.estimate_equity)
+                parsed = parse_skhynix_deck(filing.title, filing.content, parse_skhynix_report(previous_title(filing.title), previous).values["equity"][0])
+        else:
+            parsed = parse_skhynix_report(filing.title, filing.content)
         return Announcement(
             parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
             filing.provisional, "" if parsed.quarterly else "full year", note=filing.note, series_notes=dict(parsed.notes or {}),
@@ -474,13 +490,13 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
         elif fmt == "infosys_ifrs":
             parsed = parse_infosys_release(filing.content)
         elif filing.provisional:
-            parsed = parse_kifrs_deck(filing.title, filing.content, filing.attachments["previous_bs"])
+            parsed = parse_kifrs_deck(filing.title, filing.content, filing.attachments["previous_bs"], deck_statements(filing.attachments))
         else:
             parsed = parse_kifrs(filing.title, filing.content, filing.attachments["bs"], filing.attachments.get("note"))
         basis = "" if parsed.quarterly else "full year" if parsed.period.quarter == 4 else YEAR_TO_DATE  # Sea's second- and third-quarter releases: six and nine months
         announcement = Announcement(
             parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
-            filing.provisional, basis, note=filing.note, series_notes=dict(parsed.notes or {}),
+            filing.provisional, basis, note=filing.note, series_notes=dict(parsed.notes or {}), correction=filing.correction,
         )
         if fmt == "tsmc_release":  # TSMC discloses diluted EPS only, with the diluted weighted average shares
             announcement.shares_label = DILUTED_SHARES_LABEL

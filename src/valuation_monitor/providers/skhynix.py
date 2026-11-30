@@ -54,7 +54,7 @@ from valuation_monitor.providers.base import Filing, Release, early_and_exact, s
 from valuation_monitor.providers.dart import KEY_ENV, SEARCH_DAYS, DartClient, DartError, period_end
 from valuation_monitor.providers.http import HttpClient
 from valuation_monitor.providers.mirror import FilingsMirror, refused
-from valuation_monitor.skhynix import deck_pages, page_texts, parse_deck_texts, parse_report_texts, statement_pages
+from valuation_monitor.skhynix import deck_pages, is_deck_capital, is_deck_cash_flow, page_texts, parse_deck_texts, parse_report_texts, statement_pages
 
 API = "https://homeapi.skhynix.com/board/list"
 EARNINGS_BOARD = 105
@@ -76,13 +76,7 @@ NOTES = {
     "date": "the IR website gives only the date of the earnings call; taken as after the 15:30 close, so the figures count from the next trading day",
 }
 REPORT_NOTE = "the figures come from the English review or audit report, uploaded to the IR website weeks after the call"
-# The one exception to strict point in time (the maintainer's decision): the 2022 Q4 earnings presentation gives no equity, so the equity of the
-# 2022 Q4 report is used from the call (a deliberate look-ahead of 27 trading days for this one figure); every other figure keeps its own time.
-EQUITY_FROM_REPORT = {(2022, 4)}
-EQUITY_EXCEPTION_NOTE = (
-    "equity not in the earnings presentation: as a maintainer exception, the equity of the {year} Q{quarter} report (its Korean statements filed on DART "
-    "{filed:%Y-%m-%d %H:%M}) is used from the call (a deliberate look-ahead for this one figure)"
-)
+REPLACED_NOTE = "its figures are replaced by those of the report, from the filing of its Korean statements on DART {filed:%Y-%m-%d %H:%M} (Korea time)"
 EARLY_TIME_NOTES = {  # why a report keeps the time of the call
     "unreadable": "the earnings presentation of this quarter is in a layout the program does not read, so the report's figures keep the time of the call (a slight look-ahead: the reviewed figures were filed weeks later)",
     "no_dart": "the time the Korean statements were filed on DART is not known yet, so the report's figures keep the time of the call for now (a slight look-ahead)",
@@ -184,6 +178,14 @@ def excerpt(pdf: bytes, pages: list[int]) -> bytes:
 def title_of(year: int, quarter: int, kind: str) -> str:
     what = {"report": "consolidated financial statements", "presentation": "earnings presentation"}[kind]
     return f"SK Hynix {year} Q{quarter} {what}"
+
+
+def lacks_equity_page(path: Path) -> bool:
+    """Whether a saved presentation excerpt has neither a capital structure page with equity nor a statement of cash flows."""
+    try:
+        return not any(is_deck_capital(t) or is_deck_cash_flow(t) for t in page_texts(path.read_bytes()))
+    except Exception:
+        return False  # (not a readable PDF: left as it is)
 
 
 def entry_key(e: dict) -> tuple[int, int, str]:
@@ -292,27 +294,21 @@ class SkHynixIrProvider:
         early: dict[tuple[int, int], Filing] = {}
         filings = []
         exact = {(e["year"], e["quarter"]): e for e, role in uses(index) if role == "exact"}
+        reports = {(e["year"], e["quarter"]): e for e in index if e["kind"] == "report"}
         for e, role in uses(index):
             if pd.Timestamp(e["published"]) < since_ts:
                 continue
             f = self._filing(folder, e, role)
-            if role == "early" and (e["year"], e["quarter"]) in EQUITY_FROM_REPORT:
-                f = self._with_report_equity(folder, f, exact[(e["year"], e["quarter"])])
+            if e["kind"] == "presentation" and (previous := reports.get((e["year"] - 1, 4) if e["quarter"] == 1 else (e["year"], e["quarter"] - 1))):
+                f.attachments = {"previous_report": (folder / previous["file"]).read_bytes()}  # its equity, for a presentation without one (skhynix.estimate_equity)
             if role == "early":
+                f.note = "; ".join(x for x in (f.note, REPLACED_NOTE.format(filed=pd.Timestamp(exact[(e["year"], e["quarter"])]["dart"]["filed"]))) if x)
                 early[(e["year"], e["quarter"])] = f
             elif role == "exact" and (e["year"], e["quarter"]) in early:
                 filings += early_and_exact(early.pop((e["year"], e["quarter"])), f, EARLY_KIND)  # the presentation from the call, the report from its DART time
             else:
                 filings.append(f)
         return sorted(filings + list(early.values()), key=lambda f: f.published)
-
-    @staticmethod
-    def _with_report_equity(folder: Path, f: Filing, report: dict) -> Filing:
-        """The presentation of a quarter of EQUITY_FROM_REPORT, carrying its report so that the report's equity is used from the call (noted)."""
-        note = EQUITY_EXCEPTION_NOTE.format(year=report["year"], quarter=report["quarter"], filed=pd.Timestamp(report["dart"]["filed"]))
-        f.attachments = {"equity_report": (folder / report["file"]).read_bytes(), "equity_note": note.encode("utf-8")}
-        f.note = "; ".join(x for x in (f.note, note) if x)  # (a changed note makes the store parse it again)
-        return f
 
     def _filing(self, folder: Path, e: dict, role: str) -> Filing:
         if e["kind"] == "presentation":
@@ -384,6 +380,13 @@ class SkHynixIrProvider:
                            lambda: self._fetch_presentation(symbol, folder, entry, report, reports.get((year, quarter)) is not None))
                 unreadable = (year, quarter) in self._unreadable
             presentation = saved.get((year, quarter, "presentation"))
+            if presentation is not None and not presentation.get("no_equity_page") and lacks_equity_page(folder / presentation["file"]):
+                # saved before the statement of cash flows was kept for a presentation without equity (skhynix.estimate_equity): downloaded again
+                self._step(symbol, folder, year, quarter, "presentation", saved, store, failed,
+                           lambda: self._fetch_presentation(symbol, folder, entry, report, reports.get((year, quarter)) is not None))
+                presentation = saved.get((year, quarter, "presentation"))
+                if presentation is not None and self.mirror is None and lacks_equity_page(folder / presentation["file"]):
+                    presentation["no_equity_page"] = True  # (not downloaded again; with the mirror, asked again until the mirror has the new excerpt)
             if report is None and not scanned and reports.get((year, quarter)) is not None and (presentation is not None or unreadable):
                 # (a report waits while its presentation could not be fetched: an ERROR above, tried again on the next update)
                 self._step(symbol, folder, year, quarter, "report", saved, store, failed,

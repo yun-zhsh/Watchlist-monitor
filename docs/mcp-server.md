@@ -144,15 +144,15 @@ Being honest about the limits is part of the design.
   and prices before a stock split are converted to the current share basis (shown in the calculation text). A restated figure is not used: the
   first published value stays, and disagreements between filings are flagged in the reports. An A-share express report is a record of
   its own, and its report replaces its figures only from the report's own publication time ("first published as X (express report)"), so
-  those days are answered exactly. The case that needs care: when an official
-  document replaces preliminary figures (Samsung's English statements after the earnings call, SK Hynix's reports after its presentation),
-  the record keeps the time the figures first became public, so the question "what was public on day X" has an answer between the first release
-  and the official document that this data cannot give exactly. The server does not hide it: for such days the record is marked
-  `preliminary`, the link is the document that was public then (for Samsung none is on record), `figures_document` says which later
-  document the numbers come from and when it was published, and a warning says the figures can differ slightly (the later document wins in this data;
-  EPS differs by a cent or so). Samsung's upload day is not recorded, so the 60 days after the call count as
-  possibly early. Keeping the preliminary figures as a record of their own until the official document takes effect would remove the difference;
-  it is a change to how the history is built and is on the to-do list in [operations.md](operations.md).
+  those days are answered exactly; so are the earnings presentations of SK Hynix and of Samsung (from 2018), whose English statements
+  replace their figures only from the DART filing time of the Korean statements ("first published as X (earnings call presentation)").
+  The case that needs care: where an official document's figures keep the time the figures first became public (Samsung 2014-2017, the
+  SK Hynix quarters whose presentation is not read, and Korean statements saved without their DART filing time), the question "what was
+  public on day X" has an answer between the first release and the official document that this data cannot give exactly. The server
+  does not hide it: for such days the record is marked `preliminary`, the link is the document that was public then (for Samsung none is
+  on record), `figures_document` says which later document the numbers come from and when it was published, and a warning says the
+  figures can differ slightly (the later document wins in this data; EPS differs by a cent or so). Samsung's upload day is not recorded,
+  so the 60 days after the call count as possibly early.
 - **Yahoo-only markets can lag.** US, Korean and A-share prices come from one source, whose newest day can arrive about a day late
   (see Known limitations in the README). `list_stocks` and the warnings show how old the newest price is.
 - **Not investment advice.** A percentile of a company's own past says nothing about its future or about other companies.

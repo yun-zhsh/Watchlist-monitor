@@ -61,13 +61,20 @@ the rule says (usually README's ["What it tracks"](../README.md#what-it-tracks) 
   lower precision are preferred to a delay.
 - **Early and exact figures are strictly point-in-time**: the early figures count from their own publication time, the exact figures of
   the later document only from its own time, with "first published as" where a figure changes (`cn_report`: the express report and
-  its report; `skhynix_statements`: the earnings presentation and the report, from the DART filing time of the Korean statements; both
-  paired in `providers/base.py` `early_and_exact`). One existing layout still gives the
-  exact figures the earlier time until a planned change is merged (`kifrs_statements`, the call data of Samsung; see the item on preliminary figures in [docs/operations.md](operations.md) and README's
-  ["Planned: optional early time for exact figures"](../README.md#planned-optional-early-time-for-exact-figures)); new layouts follow
-  the strict rule. **The single exception (maintainer):** SK Hynix's 2022 Q4 earnings presentation gives no equity, so the equity of its
-  report is used from the call (27 trading days early, noted with the PB; `EQUITY_FROM_REPORT` in `providers/skhynix.py`). Any other
-  exception is a maintainer decision, made explicit in code in one place, with a test, and listed here and in README's "Known limitations".
+  its report; `skhynix_statements` and `kifrs_statements`: the earnings presentation and the English statements, from the DART filing
+  time of the Korean statements; all paired in `providers/base.py` `early_and_exact`). Every layout follows the rule; a setting to give
+  exact figures the earlier time is planned but not built (README's
+  ["Planned: optional early time for exact figures"](../README.md#planned-optional-early-time-for-exact-figures)). Quarters before a
+  source's early documents are read keep the earlier rule, annotated (maintainer decisions: Samsung 2014-2017, whose presentations are not
+  read; SK Hynix 4Q14 and 4Q15, whose presentations the parser does not read). **There are no exceptions to strict point in time**
+  (maintainer): no figure is used before its own publication time.
+- **Estimates instead of gaps** (maintainer): when an early document lacks a figure, it is estimated from what was public at that time,
+  annotated as an estimate wherever the calculation is shown, and replaced by the exact document from its own time ("first published as
+  X"). Each layout keeps its estimate rule in one place, with tests of the values, the notes and the replacement: Samsung's 2018
+  presentations have no attributable net profit and no EPS (`kifrs.estimate_from_net_profit`: the deck's net profit x the previous
+  quarter's owners' share, over the previous quarter's shares); SK Hynix's 2022 Q4 presentation has no equity
+  (`skhynix.estimate_equity`: the previous quarter's equity + net profit + dividends paid + share repurchases of its statement of
+  cash flows). A new estimate rule is a maintainer decision; measure it against the exact figures first.
 
 ### Company history
 

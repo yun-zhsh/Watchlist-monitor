@@ -16,7 +16,8 @@ Layout skhynix_statements. Two kinds of document, both from the company IR websi
           report on the website is a scanned image without a text layer. Its figures are in billions of KRW (rounded); net profit and shareholders'
           equity include non-controlling interests (small: about 0.1% of equity), which is noted with every figure taken from it (DECK_NOTES).
           Only the quarter's own figures are read (not the comparison columns). The fourth quarter's presentation gives the quarter, not the full year:
-          its quarterly figures are used as they are.
+          its quarterly figures are used as they are. When it has no capital structure page with shareholders' equity (only 2022 Q4), the equity
+          is estimated from its statement of cash flows (estimate_equity).
 SK Hynix has ordinary shares only (no preferred shares).
 """
 
@@ -214,12 +215,45 @@ def is_deck_capital(text: str) -> bool:
     return bool(re.search(DECK_EQUITY, text))
 
 
+def is_deck_cash_flow(text: str) -> bool:
+    return "Statement of Cash Flows" in text and bool(re.search(CASH_FLOW_ROWS["dividends"], text))
+
+
+# A presentation without shareholders' equity (2022 Q4): the equity is estimated here, the one place of this rule, from figures public at the call:
+#   the previous quarter's equity (attributable to owners, from its report, filed on DART before the call)
+#   + the quarter's net profit + dividends paid + share repurchases, as signed in the presentation's statement of cash flows (payments negative).
+# Other comprehensive income (mainly currency translation) is not in the presentation, so it is missing from the estimate (2022 Q4: the estimate is
+# 2.3% above the report's equity). The report replaces it from its own DART filing time ("first published as X"), like every figure of a presentation.
+CASH_FLOW_ROWS = {"profit": r"Net Profit(?: \(Loss\))?", "dividends": r"Dividends? Payout", "repurchase": r"Share Repurchase"}
+EQUITY_ESTIMATE_NOTE = (
+    "estimate from the earnings presentation (the previous quarter's equity + net profit + dividends paid + share repurchases of its statement of cash "
+    "flows, without other comprehensive income), in billions of KRW"
+)
+
+
+def estimate_equity(text: str, year: int, quarter: int, previous_equity: float) -> float:
+    """The estimated equity at the end of the quarter (millions of KRW) from the statement of cash flows page `text` of its presentation (see above)."""
+    unit = re.search(r"\(Unit ?: ?KRW Billion\)", text)
+    start = re.search(r"Beginning Cash Balance", text)
+    if not unit or not start:
+        raise ValueError("The statement of cash flows of the earnings presentation has no column header (the layout may have changed)")
+    order = [quarter_name(m.group("quarter")) for m in COLUMN_RE.finditer(text[unit.end():start.start()]) if m.group("quarter")]
+    if (year, quarter) not in order:
+        raise ValueError(f"The statement of cash flows of the earnings presentation has no column for {year} Q{quarter}")
+    body = text[start.start():]
+    flows = {k: dict(zip(order, deck_row(body, label, k, len(order))))[(year, quarter)] for k, label in CASH_FLOW_ROWS.items()}
+    return previous_equity + sum(flows.values()) * BILLION
+
+
 def deck_pages(texts: list[str]) -> list[int]:
-    """The pages of a presentation the parser reads: the first income statement summary and the first capital structure page with shareholders' equity."""
+    """The pages of a presentation the parser reads: the first income statement summary and the first capital structure page with shareholders' equity,
+    or without one the first statement of cash flows (estimate_equity)."""
     income = next((i for i, t in enumerate(texts) if is_deck_income(t)), None)
     if income is None:
         raise ValueError("The income statement summary with EPS was not found in the earnings presentation")
     capital = next((i for i, t in enumerate(texts) if is_deck_capital(t)), None)
+    if capital is None:
+        capital = next((i for i, t in enumerate(texts) if is_deck_cash_flow(t)), None)
     return sorted({income} | ({capital} if capital is not None else set()))
 
 
@@ -229,13 +263,14 @@ def quarter_name(label: str) -> tuple[int, int]:
     return 2000 + int(yy), int(q)
 
 
-def parse_deck(title: str, pdf: bytes) -> Parsed:
-    return parse_deck_texts(title, page_texts(pdf))
+def parse_deck(title: str, pdf: bytes, previous_equity: float | None = None) -> Parsed:
+    return parse_deck_texts(title, page_texts(pdf), previous_equity)
 
 
-def parse_deck_texts(title: str, texts: list[str]) -> Parsed:
+def parse_deck_texts(title: str, texts: list[str], previous_equity: float | None = None) -> Parsed:
     """The quarter's results in the earnings presentation (see the module docstring): revenue, net profit, basic EPS and shares of this quarter, and
-    shareholders' equity at its end when the presentation gives it.
+    shareholders' equity at its end when the presentation gives it, else estimated from its statement of cash flows when the previous quarter's equity
+    (`previous_equity`, from its report) is given.
 
     Only this quarter's figures are taken. The columns of the previous quarter and of the same quarter last year are checked to be there (they tell the
     layout is the expected one) but not read: those quarters have reports with exact figures, and the rounded figures of the presentation (net profit
@@ -265,4 +300,7 @@ def parse_deck_texts(title: str, texts: list[str]) -> Parsed:
     if capital is not None:
         values["equity"] = [deck_row(capital, DECK_EQUITY, "Shareholders' equity", 1)[0] * BILLION]
         notes["equity"] = DECK_NOTES["equity"]
+    elif previous_equity is not None and (cash_flow := next((t for t in texts if is_deck_cash_flow(t)), None)) is not None:
+        values["equity"] = [estimate_equity(cash_flow, year, quarter, previous_equity)]
+        notes["equity"] = EQUITY_ESTIMATE_NOTE
     return Parsed("KRW", values, this, quarterly=True, notes=notes)

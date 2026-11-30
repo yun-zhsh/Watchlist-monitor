@@ -111,6 +111,19 @@ def discover_decks(html_pages: list[str]) -> dict[tuple[int, int], str]:
     return decks
 
 
+def earlier_statements(folder: Path, year: int, quarter: int, statements: dict[tuple[int, int], dict]) -> dict[tuple[int, int], tuple[bytes, bytes | None]]:
+    """The saved statements (soi, EPS note) of the earlier quarters an estimate of a deck's attributable net profit and EPS needs
+    (kifrs.estimate_from_net_profit): the previous quarter, the first three quarters of its year when it is a fourth quarter, and those of the
+    deck's own year for a fourth-quarter deck."""
+    previous = previous_quarter(year, quarter)
+    needed = [previous] + ([(previous[0], q) for q in (1, 2, 3)] if previous[1] == 4 else []) + ([(year, q) for q in (1, 2, 3)] if quarter == 4 else [])
+    out = {}
+    for y, q in needed:
+        if (s := statements.get((y, q))) is not None:
+            out[(y, q)] = ((folder / s["files"]["soi"]).read_bytes(), (folder / s["files"]["note"]).read_bytes() if s["files"].get("note") else None)
+    return out
+
+
 def migrate(index: list[dict]) -> None:
     """Index entries saved before the "kind" field: a provisional entry was the deck of a quarter without statements."""
     for e in index:
@@ -240,15 +253,11 @@ class SamsungIrProvider:
     def _deck_filing(folder: Path, e: dict, prev: dict, statements: dict) -> Filing:
         """The deck, with the previous quarter's statement of financial position (the equity estimate) and the statements of the earlier quarters
         that an estimate of its attributable net profit and EPS needs (kifrs.estimate_from_net_profit: only the 2018 decks use them)."""
-        year, quarter = e["year"], e["quarter"]
-        previous = previous_quarter(year, quarter)
-        needed = [previous] + ([(previous[0], q) for q in (1, 2, 3)] if previous[1] == 4 else []) + ([(year, q) for q in (1, 2, 3)] if quarter == 4 else [])
         attachments = {"previous_bs": (folder / prev["files"]["bs"]).read_bytes()}
-        for y, q in needed:
-            if (s := statements.get((y, q))) is not None:
-                attachments[f"soi {y}Q{q}"] = (folder / s["files"]["soi"]).read_bytes()
-                if s["files"].get("note"):
-                    attachments[f"note {y}Q{q}"] = (folder / s["files"]["note"]).read_bytes()
+        for (y, q), (soi, note) in earlier_statements(folder, e["year"], e["quarter"], statements).items():
+            attachments[f"soi {y}Q{q}"] = soi
+            if note is not None:
+                attachments[f"note {y}Q{q}"] = note
         return Filing(
             title=f"Samsung Electronics {e['quarter']}Q {e['year']} {EARLY_KIND}",
             published=pd.Timestamp(e["published"]),
@@ -298,6 +307,8 @@ class SamsungIrProvider:
         statements = discover(pages)
         decks = discover_decks(pages)
         calls = parse_calls(self.http.get_bytes(EVENTS_PAGE).decode("utf-8", "replace"))
+        for e in [e for e in index if e["kind"] == "deck" and str(e.get("unreadable", "")).startswith(kifrs.MISSING_STATEMENTS)]:
+            index.remove(e)  # recorded as unreadable by an earlier version that did not give the deck the earlier statements: read again
         saved = {(e["year"], e["quarter"], e["kind"]): e for e in index}
 
         def too_old(year, quarter):
@@ -349,8 +360,12 @@ class SamsungIrProvider:
             cut, why = None, f"not a readable PDF: {type(e).__name__}: {e}"
         prev = saved.get((*previous_quarter(year, quarter), "statements"))
         if why is None and prev is not None:
+            statements = {(y, q): e for (y, q, kind), e in saved.items() if kind == "statements"}
             try:
-                kifrs.parse_kifrs_deck(f"Samsung Electronics {quarter}Q {year}", cut, (folder / prev["files"]["bs"]).read_bytes())
+                kifrs.parse_kifrs_deck(f"Samsung Electronics {quarter}Q {year}", cut, (folder / prev["files"]["bs"]).read_bytes(),
+                                       earlier_statements(folder, year, quarter, statements))
+            except kifrs.MissingStatements:
+                pass  # (read once those statements are saved; not unreadable)
             except ValueError as e:
                 why = str(e)
         if why is not None:

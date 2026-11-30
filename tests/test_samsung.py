@@ -72,7 +72,7 @@ pytestmark_saved = pytest.mark.skipif(not (FOLDER / "index.json").exists(), reas
 
 @cache
 def parsed(year: int, quarter: int):
-    entry = next(e for e in json.loads((FOLDER / "index.json").read_text(encoding="utf-8")) if (e["year"], e["quarter"]) == (year, quarter))
+    entry = next(e for e in saved_index() if (e["year"], e["quarter"], e["kind"]) == (year, quarter, "statements"))
     return parse_kifrs(f"Samsung Electronics {quarter}Q {year}", (FOLDER / entry["files"]["soi"]).read_bytes(), (FOLDER / entry["files"]["bs"]).read_bytes())
 
 
@@ -493,3 +493,47 @@ def test_the_statements_correct_the_deck_from_their_dart_time_in_the_history(tmp
     assert eps.value == 10849 and eps.available == pd.Timestamp("2026-08-15")  # filed after the 15:30 close: from the next day (the trading day is found later)
     assert eps.note == "from the report published 2026-08-14 16:54; first published as 10,800 (earnings call presentation)"
     assert eps.in_use(pd.Timestamp("2026-08-14")).value == 10800
+
+
+class Site2018(FakeSite):
+    """The statements of 2018Q1-Q3 and the deck of 2018Q4 (as texts, read through the deck_texts fixture)."""
+
+    def get_bytes(self, url, **kwargs):
+        self.requests.append(url)
+        name = url.rsplit("/", 1)[-1]
+        if "events" in url:
+            return "".join(f"<li>{q}Q18 Earnings Conference Call</li><li>{d}, 10:00 a.m. KST</li>" for q, d in
+                           ((1, "April 26, 2018"), (2, "July 31, 2018"), (3, "October 31, 2018"), (4, "January 31, 2019"))).encode()
+        if "audited" in url:
+            return " ".join(f"2018_con_quarter0{q}_{k}.pdf" for q in (1, 2, 3) for k in ("soi", "bs")).encode()
+        if "earnings-release" in url:
+            return b"2018_4Q_conference_eng.pdf"
+        if name == "2018_4Q_conference_eng.pdf":
+            return b"deck 4Q 2018"
+        if name.endswith("_soi.pdf"):
+            return STATEMENTS_2018[(2018, int(name[17]))][0]
+        return previous_bs(240_000_000, 7_000_000)
+
+
+def test_a_2018_deck_is_read_with_the_statements_of_the_earlier_quarters(tmp_path, deck_texts, monkeypatch):
+    """The deck is checked when it is saved, with the same earlier statements its estimate is made from (an earlier version checked it without
+    them and recorded the 2018 decks as unreadable); an index entry recorded so is read again."""
+    monkeypatch.setattr(kifrs, "deck_excerpt", lambda pdf: pdf)
+    dart = FakeDart({(2018, 1): "2018-05-15 16:32", (2018, 2): "2018-08-14 15:30", (2018, 3): "2018-11-14 16:03"})
+    p = provider(tmp_path, dart, Site2018())
+    p.now = lambda: pd.Timestamp("2019-02-10")
+    found = p.results_announcements("005930.KS", SINCE)
+    index = json.loads((tmp_path / "005930.KS" / "index.json").read_text(encoding="utf-8"))
+    deck = next(e for e in index if e["kind"] == "deck")
+    assert "unreadable" not in deck and deck["files"] == {"deck": "2018Q4_2018_4Q_conference_eng.pdf"}
+    q4 = parse_announcement(found[-1], "kifrs_statements", get_market("KR"))
+    assert found[-1].title == "Samsung Electronics 4Q 2018 earnings call presentation" and q4.provisional
+    assert q4.values["eps"] == pytest.approx([6436.2], rel=1e-4) and q4.series_notes["eps"] == kifrs.ESTIMATE_NOTE
+
+    deck.pop("files")
+    deck["unreadable"] = f"{kifrs.MISSING_STATEMENTS} 2018Q3 needed to estimate it are not saved"
+    (tmp_path / "005930.KS" / "index.json").write_text(json.dumps(index))
+    (tmp_path / "005930.KS" / "2018Q4_2018_4Q_conference_eng.pdf").unlink()
+    p.results_announcements("005930.KS", SINCE)
+    index = json.loads((tmp_path / "005930.KS" / "index.json").read_text(encoding="utf-8"))
+    assert next(e for e in index if e["kind"] == "deck")["files"] == {"deck": "2018Q4_2018_4Q_conference_eng.pdf"}  # read again and saved

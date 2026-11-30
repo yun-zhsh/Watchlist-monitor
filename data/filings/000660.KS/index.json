@@ -7,7 +7,8 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4679244520841752.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4657066259797784.pdf",
-    "file": "2014Q4_report.pdf"
+    "file": "2014Q4_report.pdf",
+    "presentation_unreadable": true
   },
   {
     "year": 2015,
@@ -26,9 +27,38 @@
     "published": "2015-07-23T09:00:00",
     "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4679457014933035.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4679457014933035.pdf",
+    "file": "2015Q2_presentation.pdf",
+    "provisional": false
+  },
+  {
+    "year": 2015,
+    "quarter": 2,
+    "published": "2015-07-23T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4679457014933035.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4656990489190497.pdf",
-    "file": "2015Q2_report.pdf"
+    "file": "2015Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20150812000408",
+      "filed": "2015-08-12T17:27:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2015-08-12 17:27 Korea time, receipt number 20150812000408)"
+    }
+  },
+  {
+    "year": 2015,
+    "quarter": 3,
+    "published": "2015-10-22T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/1963127302079705.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/1963127302079705.pdf",
+    "file": "2015Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2015,
@@ -38,7 +68,14 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/1963127302079705.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/2651373698475118.pdf",
-    "file": "2015Q3_report.pdf"
+    "file": "2015Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20151112000343",
+      "filed": "2015-11-12T16:25:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2015-11-12 16:25 Korea time, receipt number 20151112000343)"
+    }
   },
   {
     "year": 2015,
@@ -48,7 +85,19 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/6703026104415372.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/165355467150546.pdf",
-    "file": "2015Q4_report.pdf"
+    "file": "2015Q4_report.pdf",
+    "presentation_unreadable": true
+  },
+  {
+    "year": 2016,
+    "quarter": 1,
+    "published": "2016-04-26T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4130667051041126.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4130667051041126.pdf",
+    "file": "2016Q1_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2016,
@@ -58,7 +107,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4130667051041126.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/5887975820478886.pdf",
-    "file": "2016Q1_report.pdf"
+    "file": "2016Q1_report.pdf",
+    "dart": {
+      "rcept_no": "20160516001896",
+      "filed": "2016-05-16T15:13:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2016-05-16 15:13 Korea time, receipt number 20160516001896)"
+    }
+  },
+  {
+    "year": 2016,
+    "quarter": 2,
+    "published": "2016-07-26T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11993982920956834.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11993982920956834.pdf",
+    "file": "2016Q2_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2016,
@@ -68,7 +135,14 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11993982920956834.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4822995237124424.pdf",
-    "file": "2016Q2_report.pdf"
+    "file": "2016Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20160816001683",
+      "filed": "2016-08-16T16:58:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2016-08-16 16:58 Korea time, receipt number 20160816001683)"
+    }
   },
   {
     "year": 2016,
@@ -120,9 +194,38 @@
     "published": "2017-10-26T13:00:00",
     "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3619599386183211.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3619599386183211.pdf",
+    "file": "2017Q3_presentation.pdf",
+    "provisional": false
+  },
+  {
+    "year": 2017,
+    "quarter": 3,
+    "published": "2017-10-26T13:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3619599386183211.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/6058336522348997.pdf",
-    "file": "2017Q3_report.pdf"
+    "file": "2017Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20171114002328",
+      "filed": "2017-11-14T17:07:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2017-11-14 17:07 Korea time, receipt number 20171114002328)"
+    }
+  },
+  {
+    "year": 2017,
+    "quarter": 4,
+    "published": "2018-01-25T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4383603618992379.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4383603618992379.pdf",
+    "file": "2017Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2017,
@@ -132,7 +235,14 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4383603618992379.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7355432810516067.pdf",
-    "file": "2017Q4_report.pdf"
+    "file": "2017Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20180226800709",
+      "filed": "2018-02-26T15:30:00",
+      "timed": false,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (receipt number 20180226800709); DART gives only its date 2018-02-26, taken as after the 15:30 close, so they count from the next trading day"
+    }
   },
   {
     "year": 2018,
@@ -151,9 +261,38 @@
     "published": "2018-07-26T09:00:00",
     "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4220230707889475.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4220230707889475.pdf",
+    "file": "2018Q2_presentation.pdf",
+    "provisional": false
+  },
+  {
+    "year": 2018,
+    "quarter": 2,
+    "published": "2018-07-26T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4220230707889475.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7017550593138050.pdf",
-    "file": "2018Q2_report.pdf"
+    "file": "2018Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20180814001540",
+      "filed": "2018-08-14T16:05:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2018-08-14 16:05 Korea time, receipt number 20180814001540)"
+    }
+  },
+  {
+    "year": 2018,
+    "quarter": 3,
+    "published": "2018-10-25T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3096783810190286.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3096783810190286.pdf",
+    "file": "2018Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2018,
@@ -163,7 +302,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3096783810190286.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/6149642375740113.pdf",
-    "file": "2018Q3_report.pdf"
+    "file": "2018Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20181114002438",
+      "filed": "2018-11-14T17:08:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2018-11-14 17:08 Korea time, receipt number 20181114002438)"
+    }
+  },
+  {
+    "year": 2018,
+    "quarter": 4,
+    "published": "2019-01-24T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/10958663385996626.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/10958663385996626.pdf",
+    "file": "2018Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2018,
@@ -173,7 +330,14 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/10958663385996626.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/2348971185660279.pdf",
-    "file": "2018Q4_report.pdf"
+    "file": "2018Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20190227800051",
+      "filed": "2019-02-27T09:25:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2019-02-27 09:25 Korea time, receipt number 20190227800051)"
+    }
   },
   {
     "year": 2019,
@@ -192,9 +356,38 @@
     "published": "2019-07-25T09:00:00",
     "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133204797233657.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133204797233657.pdf",
+    "file": "2019Q2_presentation.pdf",
+    "provisional": false
+  },
+  {
+    "year": 2019,
+    "quarter": 2,
+    "published": "2019-07-25T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133204797233657.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/13207735833832349.PDF",
-    "file": "2019Q2_report.pdf"
+    "file": "2019Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20190814002432",
+      "filed": "2019-08-14T17:08:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2019-08-14 17:08 Korea time, receipt number 20190814002432)"
+    }
+  },
+  {
+    "year": 2019,
+    "quarter": 3,
+    "published": "2019-10-24T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133541650387289.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133541650387289.pdf",
+    "file": "2019Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2019,
@@ -204,7 +397,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133541650387289.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/5371397938576906.PDF",
-    "file": "2019Q3_report.pdf"
+    "file": "2019Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20191114002661",
+      "filed": "2019-11-14T17:42:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2019-11-14 17:42 Korea time, receipt number 20191114002661)"
+    }
+  },
+  {
+    "year": 2019,
+    "quarter": 4,
+    "published": "2020-01-31T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133586214958018.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133586214958018.pdf",
+    "file": "2019Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2019,
@@ -214,7 +425,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/11133586214958018.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/13472117393102619.pdf",
-    "file": "2019Q4_report.pdf"
+    "file": "2019Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20200227800004",
+      "filed": "2020-02-27T07:41:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2020-02-27 07:41 Korea time, receipt number 20200227800004)"
+    }
+  },
+  {
+    "year": 2020,
+    "quarter": 1,
+    "published": "2020-04-23T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/9519079513568522.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/9519079513568522.pdf",
+    "file": "2020Q1_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2020,
@@ -224,7 +453,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/9519079513568522.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/5981812952633986.pdf",
-    "file": "2020Q1_report.pdf"
+    "file": "2020Q1_report.pdf",
+    "dart": {
+      "rcept_no": "20200515002346",
+      "filed": "2020-05-15T17:05:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2020-05-15 17:05 Korea time, receipt number 20200515002346)"
+    }
+  },
+  {
+    "year": 2020,
+    "quarter": 2,
+    "published": "2020-07-23T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/10873716960439820.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/10873716960439820.pdf",
+    "file": "2020Q2_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2020,
@@ -234,7 +481,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/10873716960439820.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/14329733919422675.pdf",
-    "file": "2020Q2_report.pdf"
+    "file": "2020Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20200814002431",
+      "filed": "2020-08-14T17:01:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2020-08-14 17:01 Korea time, receipt number 20200814002431)"
+    }
+  },
+  {
+    "year": 2020,
+    "quarter": 3,
+    "published": "2020-11-04T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/19891220327578851.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/19891220327578851.pdf",
+    "file": "2020Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2020,
@@ -244,7 +509,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/19891220327578851.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/23074080458691094.pdf",
-    "file": "2020Q3_report.pdf"
+    "file": "2020Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20201116001609",
+      "filed": "2020-11-16T16:39:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2020-11-16 16:39 Korea time, receipt number 20201116001609)"
+    }
+  },
+  {
+    "year": 2020,
+    "quarter": 4,
+    "published": "2021-01-29T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4322951995425300.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4322951995425300.pdf",
+    "file": "2020Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2020,
@@ -254,7 +537,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4322951995425300.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7949093312743000.pdf",
-    "file": "2020Q4_report.pdf"
+    "file": "2020Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20210302800976",
+      "filed": "2021-03-02T18:00:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2021-03-02 18:00 Korea time, receipt number 20210302800976)"
+    }
+  },
+  {
+    "year": 2021,
+    "quarter": 1,
+    "published": "2021-04-28T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585763256709093.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585763256709093.pdf",
+    "file": "2021Q1_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2021,
@@ -264,7 +565,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585763256709093.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/2936986735935700.pdf",
-    "file": "2021Q1_report.pdf"
+    "file": "2021Q1_report.pdf",
+    "dart": {
+      "rcept_no": "20210517000667",
+      "filed": "2021-05-17T14:48:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2021-05-17 14:48 Korea time, receipt number 20210517000667)"
+    }
+  },
+  {
+    "year": 2021,
+    "quarter": 2,
+    "published": "2021-07-27T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585812176834789.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585812176834789.pdf",
+    "file": "2021Q2_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2021,
@@ -274,7 +593,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585812176834789.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/10882467626267500.pdf",
-    "file": "2021Q2_report.pdf"
+    "file": "2021Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20210817001301",
+      "filed": "2021-08-17T16:06:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2021-08-17 16:06 Korea time, receipt number 20210817001301)"
+    }
+  },
+  {
+    "year": 2021,
+    "quarter": 3,
+    "published": "2021-10-26T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585901605977905.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585901605977905.pdf",
+    "file": "2021Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2021,
@@ -284,7 +621,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7585901605977905.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/18738868208526300.pdf",
-    "file": "2021Q3_report.pdf"
+    "file": "2021Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20211115001474",
+      "filed": "2021-11-15T16:09:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2021-11-15 16:09 Korea time, receipt number 20211115001474)"
+    }
+  },
+  {
+    "year": 2021,
+    "quarter": 4,
+    "published": "2022-01-28T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7604341504857107.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7604341504857107.pdf",
+    "file": "2021Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2021,
@@ -294,7 +649,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7604341504857107.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/4922420618844748.pdf",
-    "file": "2021Q4_report.pdf"
+    "file": "2021Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20220311800845",
+      "filed": "2022-03-11T15:45:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2022-03-11 15:45 Korea time, receipt number 20220311800845)"
+    }
+  },
+  {
+    "year": 2022,
+    "quarter": 1,
+    "published": "2022-04-27T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/1231150849532441.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/1231150849532441.pdf",
+    "file": "2022Q1_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2022,
@@ -304,7 +677,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/1231150849532441.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/1452526434823117.pdf",
-    "file": "2022Q1_report.pdf"
+    "file": "2022Q1_report.pdf",
+    "dart": {
+      "rcept_no": "20220516001502",
+      "filed": "2022-05-16T16:08:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2022-05-16 16:08 Korea time, receipt number 20220516001502)"
+    }
+  },
+  {
+    "year": 2022,
+    "quarter": 2,
+    "published": "2022-07-27T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3019171149111090.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3019171149111090.pdf",
+    "file": "2022Q2_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2022,
@@ -314,7 +705,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3019171149111090.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/6476879684819482.pdf",
-    "file": "2022Q2_report.pdf"
+    "file": "2022Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20220816001536",
+      "filed": "2022-08-16T16:10:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2022-08-16 16:10 Korea time, receipt number 20220816001536)"
+    }
+  },
+  {
+    "year": 2022,
+    "quarter": 3,
+    "published": "2022-10-26T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/766106284610273.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/766106284610273.pdf",
+    "file": "2022Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2022,
@@ -324,7 +733,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/766106284610273.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3809650724341909.pdf",
-    "file": "2022Q3_report.pdf"
+    "file": "2022Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20221114001566",
+      "filed": "2022-11-14T16:12:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2022-11-14 16:12 Korea time, receipt number 20221114001566)"
+    }
+  },
+  {
+    "year": 2022,
+    "quarter": 4,
+    "published": "2023-02-01T09:00:00",
+    "time_note": "the time of the earnings conference call from a FactSet event calendar supplied by the maintainer (the IR website gives only its date; the results release may come slightly earlier the same day)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/24434428074035670.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/24434428074035670.pdf",
+    "file": "2022Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2022,
@@ -334,7 +761,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/24434428074035670.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/26023344963520479.pdf",
-    "file": "2022Q4_report.pdf"
+    "file": "2022Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20230310801270",
+      "filed": "2023-03-10T17:34:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2023-03-10 17:34 Korea time, receipt number 20230310801270)"
+    }
+  },
+  {
+    "year": 2023,
+    "quarter": 1,
+    "published": "2023-04-26T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/29911794722201356.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/29911794722201356.pdf",
+    "file": "2023Q1_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2023,
@@ -344,7 +789,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/29911794722201356.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/19458935511258796.pdf",
-    "file": "2023Q1_report.pdf"
+    "file": "2023Q1_report.pdf",
+    "dart": {
+      "rcept_no": "20230515001677",
+      "filed": "2023-05-15T16:06:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2023-05-15 16:06 Korea time, receipt number 20230515001677)"
+    }
+  },
+  {
+    "year": 2023,
+    "quarter": 2,
+    "published": "2023-07-26T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/34468093604369739.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/34468093604369739.pdf",
+    "file": "2023Q2_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2023,
@@ -354,7 +817,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/34468093604369739.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/27474315075804210.pdf",
-    "file": "2023Q2_report.pdf"
+    "file": "2023Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20230814002376",
+      "filed": "2023-08-14T16:34:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2023-08-14 16:34 Korea time, receipt number 20230814002376)"
+    }
+  },
+  {
+    "year": 2023,
+    "quarter": 3,
+    "published": "2023-10-26T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/32304484452409020.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/32304484452409020.pdf",
+    "file": "2023Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2023,
@@ -364,7 +845,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/32304484452409020.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/35264645125745991.pdf",
-    "file": "2023Q3_report.pdf"
+    "file": "2023Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20231114002574",
+      "filed": "2023-11-14T17:02:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2023-11-14 17:02 Korea time, receipt number 20231114002574)"
+    }
+  },
+  {
+    "year": 2023,
+    "quarter": 4,
+    "published": "2024-01-25T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/53459886915120783.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/53459886915120783.pdf",
+    "file": "2023Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2023,
@@ -374,7 +873,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/53459886915120783.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/57467790007756546.PDF",
-    "file": "2023Q4_report.pdf"
+    "file": "2023Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20240308800632",
+      "filed": "2024-03-08T15:52:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2024-03-08 15:52 Korea time, receipt number 20240308800632)"
+    }
+  },
+  {
+    "year": 2024,
+    "quarter": 1,
+    "published": "2024-04-25T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/61321621157035970.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/61321621157035970.pdf",
+    "file": "2024Q1_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2024,
@@ -384,7 +901,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/61321621157035970.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/70420188208212106.PDF",
-    "file": "2024Q1_report.pdf"
+    "file": "2024Q1_report.pdf",
+    "dart": {
+      "rcept_no": "20240516001638",
+      "filed": "2024-05-16T16:34:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2024-05-16 16:34 Korea time, receipt number 20240516001638)"
+    }
+  },
+  {
+    "year": 2024,
+    "quarter": 2,
+    "published": "2024-07-25T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/66003067237742062.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/66003067237742062.pdf",
+    "file": "2024Q2_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2024,
@@ -394,7 +929,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/66003067237742062.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/69132246086058666.PDF",
-    "file": "2024Q2_report.pdf"
+    "file": "2024Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20240814001887",
+      "filed": "2024-08-14T14:31:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2024-08-14 14:31 Korea time, receipt number 20240814001887)"
+    }
+  },
+  {
+    "year": 2024,
+    "quarter": 3,
+    "published": "2024-10-24T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/77045741902433810.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/77045741902433810.pdf",
+    "file": "2024Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2024,
@@ -404,7 +957,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/77045741902433810.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/80095245433228493.PDF",
-    "file": "2024Q3_report.pdf"
+    "file": "2024Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20241114001712",
+      "filed": "2024-11-14T16:13:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2024-11-14 16:13 Korea time, receipt number 20241114001712)"
+    }
+  },
+  {
+    "year": 2024,
+    "quarter": 4,
+    "published": "2025-01-23T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/81727201766385339.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/81727201766385339.pdf",
+    "file": "2024Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2024,
@@ -414,7 +985,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/81727201766385339.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/717263541446789.PDF",
-    "file": "2024Q4_report.pdf"
+    "file": "2024Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20250304800947",
+      "filed": "2025-03-04T17:14:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2025-03-04 17:14 Korea time, receipt number 20250304800947)"
+    }
+  },
+  {
+    "year": 2025,
+    "quarter": 1,
+    "published": "2025-04-24T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/5001632852769028.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/5001632852769028.pdf",
+    "file": "2025Q1_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2025,
@@ -424,7 +1013,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/5001632852769028.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/7974702728726733.pdf",
-    "file": "2025Q1_report.pdf"
+    "file": "2025Q1_report.pdf",
+    "dart": {
+      "rcept_no": "20250515002103",
+      "filed": "2025-05-15T16:23:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2025-05-15 16:23 Korea time, receipt number 20250515002103)"
+    }
+  },
+  {
+    "year": 2025,
+    "quarter": 2,
+    "published": "2025-07-24T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/40103454849895488.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/40103454849895488.pdf",
+    "file": "2025Q2_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2025,
@@ -434,7 +1041,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/40103454849895488.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/43066904007297727.pdf",
-    "file": "2025Q2_report.pdf"
+    "file": "2025Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20250814003049",
+      "filed": "2025-08-14T16:10:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2025-08-14 16:10 Korea time, receipt number 20250814003049)"
+    }
+  },
+  {
+    "year": 2025,
+    "quarter": 3,
+    "published": "2025-10-29T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3127648149034921.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3127648149034921.pdf",
+    "file": "2025Q3_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2025,
@@ -444,7 +1069,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/3127648149034921.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/5756422134859350.pdf",
-    "file": "2025Q3_report.pdf"
+    "file": "2025Q3_report.pdf",
+    "dart": {
+      "rcept_no": "20251114001805",
+      "filed": "2025-11-14T15:59:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2025-11-14 15:59 Korea time, receipt number 20251114001805)"
+    }
+  },
+  {
+    "year": 2025,
+    "quarter": 4,
+    "published": "2026-01-29T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/116964051831620258.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/116964051831620258.pdf",
+    "file": "2025Q4_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2025,
@@ -454,7 +1097,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/116964051831620258.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/121822586381465204.pdf",
-    "file": "2025Q4_report.pdf"
+    "file": "2025Q4_report.pdf",
+    "dart": {
+      "rcept_no": "20260304801318",
+      "filed": "2026-03-04T16:48:00",
+      "timed": true,
+      "kind": "audit report submission to the Korea Exchange",
+      "note": "the exact figures count from the filing of the Korean audit report submission to the Korea Exchange on DART (2026-03-04 16:48 Korea time, receipt number 20260304801318)"
+    }
+  },
+  {
+    "year": 2026,
+    "quarter": 1,
+    "published": "2026-04-23T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/18333727317328069.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/18333727317328069.pdf",
+    "file": "2026Q1_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2026,
@@ -464,7 +1125,25 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/18333727317328069.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/21471389770071386.pdf",
-    "file": "2026Q1_report.pdf"
+    "file": "2026Q1_report.pdf",
+    "dart": {
+      "rcept_no": "20260515002287",
+      "filed": "2026-05-15T16:20:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2026-05-15 16:20 Korea time, receipt number 20260515002287)"
+    }
+  },
+  {
+    "year": 2026,
+    "quarter": 2,
+    "published": "2026-07-29T09:00:00",
+    "time_note": "the time of the earnings call on the SK Hynix IR website (the results are published shortly before it, before the market opens)",
+    "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/21385145622881753.pdf",
+    "kind": "presentation",
+    "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/21385145622881753.pdf",
+    "file": "2026Q2_presentation.pdf",
+    "provisional": false
   },
   {
     "year": 2026,
@@ -474,7 +1153,14 @@
     "presentation": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/21385145622881753.pdf",
     "kind": "report",
     "url": "https://mis-prod-koce-homepage-cdn-01-blob-ep.azureedge.net/web/attach/136258966284328189.pdf",
-    "file": "2026Q2_report.pdf"
+    "file": "2026Q2_report.pdf",
+    "dart": {
+      "rcept_no": "20260814003509",
+      "filed": "2026-08-14T16:44:00",
+      "timed": true,
+      "kind": "half-year report",
+      "note": "the exact figures count from the filing of the Korean half-year report on DART (2026-08-14 16:44 Korea time, receipt number 20260814003509)"
+    }
   },
   {
     "year": 2026,

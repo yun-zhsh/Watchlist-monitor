@@ -183,6 +183,12 @@ stocks:
     filing_format: infosys_ifrs   # USD, IFRS, basic EPS (two decimals); 1:1 bonus issues in December 2014, June 2015 and September 2018
     metrics: [pe, ps, pb]   # no pe_non_gaap: the only adjusted EPS was a one-off, for the quarter to December 2025 (Labour Codes provision; see the README)
     fiscal_year_end: 3   # the fiscal year ends on March 31: the quarter to September 2026 is shown as FY2027Q2
+  - symbol: TCS.NS
+    name: Tata Consultancy Services
+    market: IN   # National Stock Exchange of India; results statements and the Ind AS XBRL of the results from NSE
+    filing_format: nse_indas   # INR, Ind AS consolidated, basic EPS (equal to diluted, two decimals); 1:1 bonus issue in May 2018
+    metrics: [pe, ps, pb]   # no pe_non_gaap: TCS publishes no adjusted EPS
+    fiscal_year_end: 3   # the fiscal year ends on March 31: the quarter to September 2026 is shown as FY2027Q2
   - symbol: 3697.T
     name: SHIFT
     market: JP   # Tokyo Stock Exchange Prime; Japanese Kessan Tanshin from the company's IR library on Xj-Storage (as filed on TDnet)

@@ -92,8 +92,9 @@ the rule says (usually README's ["What it tracks"](../README.md#what-it-tracks) 
   run after the merge parse all its saved filings again. The check of `tests/test_store.py` that a run without new filings parses
   nothing covers only the layouts whose saved results are at the current version (PR #75), so a bump is not caught there.
 - **Reachability.** A source must answer both the GitHub-hosted runners (the scheduled workflow) and Google Cloud Run (`asia-east2`, the
-  update job). Some refuse one of them: CVM and the SK Hynix file server refuse Google Cloud; NSE and BSE refuse cloud IPs entirely
-  (README, "To do"). When the official host refuses Cloud Run with HTTP 403, the update job takes the committed copy from the
+  update job). Some refuse one of them: CVM and the SK Hynix file server refuse Google Cloud; NSE's website and BSE's API refuse cloud
+  IPs entirely, while NSE's API answers on `www.nseindia.in` (its redirect from `www.nseindia.com/api`; see the `nse_indas` layout in
+  the README). When the official host refuses Cloud Run with HTTP 403, the update job takes the committed copy from the
   repository mirror (`VALUATION_FILINGS_MIRROR`, `providers/mirror.py`); wire the mirror into every new non-SEC provider. **Never
   work around a block** (spoofed headers, proxies, third-party archives).
 - **Saved originals.** Keep only the pages a PDF needs (or excerpts and extracts, as for Advantech, Infosys and TOTVS). Budget about

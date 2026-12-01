@@ -8,6 +8,7 @@ JP (Tokyo Stock Exchange): closes at 15:00 (Tokyo time) up to 2024-11-04 and at 
 its afternoon session; no half days.
 TW (Taiwan Stock Exchange): closes at 13:30 (Taipei time), no half days.
 BR (B3, Sao Paulo): taken as closing at 17:00 (Brasilia time), no half days; see BR below.
+IN (NSE, India): closes at 15:30 (India time), no half days.
 US (NYSE/Nasdaq): regular close 16:00 (New York time); the day after Thanksgiving, 3 July (Mon-Thu) and
 Christmas Eve (Mon-Thu) close early at 13:00.
 
@@ -108,7 +109,10 @@ TW = Market("TW", "Asia/Taipei", time(13, 30), time(13, 30), lambda day: False)
 # filing delivered between 17:00 and 18:00 in the US winter counts from the next trading day though the market was still open (it can be
 # a day late, never too early). TOTVS delivers its statements after 18:00, so its figures are not affected. Ash Wednesday opens at 13:00.
 BR = Market("BR", "America/Sao_Paulo", time(17, 0), time(17, 0), lambda day: False)
-MARKETS = {m.key: m for m in (HK, US, KR, CN, JP, TW, BR)}
+# NSE (India): the normal session closes at 15:30 (India time), no half days (closure days are decided by the price data; the one-hour
+# Diwali "Muhurat" session in the evening is not a normal session and is not modelled)
+IN = Market("IN", "Asia/Kolkata", time(15, 30), time(15, 30), lambda day: False)
+MARKETS = {m.key: m for m in (HK, US, KR, CN, JP, TW, BR, IN)}
 
 
 def get_market(key: str) -> Market:

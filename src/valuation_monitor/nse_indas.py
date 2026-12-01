@@ -318,3 +318,81 @@ def parse_statement(pdf: bytes, period: pd.Period) -> Parsed:
     if "equity" in found:
         values["equity"] = [found["equity"] * CRORE]
     return Parsed(CURRENCY, values, period)
+
+
+# ---- The press release: the equity at the end of every quarter ---------------------------------------------------------------------
+# The quarterly results statement has a balance sheet only at the half year and the year end. TCS's press release of the results, filed
+# with NSE the same day (inside the results statement's PDF until 2023, a separate announcement since), has an Ind AS "Consolidated
+# Balance Sheet" (INR crore) at the end of the last fiscal year and at the end of the quarter, every quarter. Its "Shareholders' Funds"
+# is the equity attributable to the shareholders (it equals the statement's at every half year and year end). Read only when:
+#   - the heading gives both dates ("As at March 31, 2026 and June 30, 2026"): the last March 31 before the quarter end, and the quarter end;
+#   - "Shareholders' Funds", "Total Assets" and "Total Liabilities" have two well-formed figures each, and assets = liabilities in both columns;
+# the provider also compares the March column with the March equity it knows, and a half year's or year end's figure with the statement's
+# or XBRL's (providers/nse.py).
+PRESS_RELEASE_TITLE = "Press release (PDF) for the quarter ended {end}"
+PRESS_RELEASE_EQUITY_NOTE = "equity from the Ind AS consolidated balance sheet of the press release"
+MONTHS = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
+BALANCE_HEADING_RE = re.compile(
+    rf"As\s+(?:at|of)\s+(?P<d1>{MONTHS}\s*\d{{1,2}}\s*,\s*\d{{4}}),?\s+and\s+(?P<d2>{MONTHS}\s*\d{{1,2}}\s*,\s*\d{{4}})"
+)
+
+
+def _date(text: str) -> pd.Timestamp:
+    m = re.fullmatch(rf"({MONTHS})\s*(\d{{1,2}})\s*,\s*(\d{{4}})", text.strip())
+    if m is None:
+        raise StatementUnreadable(f"not a date: {text!r}")
+    month = m.group(1)[:3]
+    return pd.Timestamp(f"{month} {m.group(2)} {m.group(3)}")
+
+
+def previous_march(period: pd.Period) -> pd.Timestamp:
+    """The last March 31 before the end of the quarter (the end of the last fiscal year)."""
+    end = period.end_time.normalize()
+    year = end.year if end.month > 3 else end.year - 1
+    return pd.Timestamp(year=year, month=3, day=31)
+
+
+def read_press_release_balance(texts: list[str], period: pd.Period) -> tuple[float, float, int]:
+    """(equity at the previous March 31, equity at the quarter end, page index) from the press release's Ind AS consolidated balance
+    sheet; raises StatementUnreadable."""
+    error = StatementUnreadable("no Ind AS consolidated balance sheet of a press release with text")
+    for i, text in enumerate(texts):
+        at = text.find("Consolidated Balance Sheet")
+        while at >= 0:
+            part = text[at:]
+            heading = BALANCE_HEADING_RE.search(" ".join(part[:400].split()))
+            if heading is not None and "crore" in part[:400].lower():  # (the results statement's own balance sheet has no such heading)
+                try:
+                    return (*_press_release_funds(part, heading, period), i)
+                except StatementUnreadable as e:
+                    error = e
+            at = text.find("Consolidated Balance Sheet", at + 1)
+    raise error
+
+
+def _press_release_funds(part: str, heading: re.Match, period: pd.Period) -> tuple[float, float]:
+    first, second = _date(heading.group("d1")), _date(heading.group("d2"))
+    if (first, second) != (previous_march(period), period.end_time.normalize()):
+        raise StatementUnreadable(f"the press release's balance sheet is at {first:%Y-%m-%d} and {second:%Y-%m-%d}, not at the last March 31 and the quarter end")
+    rows: dict[str, list[str]] = {}
+    for line in part.splitlines():
+        label, tokens = _row(line)
+        for key, start in (("funds", "shareholdersfunds"), ("assets", "totalassets"), ("liabilities", "totalliabilities")):
+            if label.startswith(start) and key not in rows:
+                rows[key] = tokens
+    if set(rows) != {"funds", "assets", "liabilities"}:
+        raise StatementUnreadable("the press release's balance sheet lacks the shareholders' funds or the total assets or liabilities")
+    values = {}
+    for key, tokens in rows.items():
+        if len(tokens) < 2:
+            raise StatementUnreadable(f"the press release's balance sheet has fewer than two figures for the {key}")
+        values[key] = (_first_number(tokens, key), _first_number(tokens[1:], key))
+    if values["assets"] != values["liabilities"]:
+        raise StatementUnreadable(f"the press release's total assets {values['assets']} are not its total liabilities {values['liabilities']}")
+    return values["funds"]
+
+
+def parse_press_release(pdf: bytes, period: pd.Period) -> Parsed:
+    """The equity at the end of the quarter from the press release's balance sheet (INR millions)."""
+    _, equity, _ = read_press_release_balance(page_texts(pdf), period)
+    return Parsed(CURRENCY, {"equity": [equity * CRORE]}, period, notes={"equity": PRESS_RELEASE_EQUITY_NOTE})

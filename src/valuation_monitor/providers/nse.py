@@ -70,6 +70,7 @@ RESULTS_WINDOW_DAYS = 75  # a results statement is filed within this many days a
 TIME_FORMAT = "%d-%b-%Y %H:%M:%S"
 STATEMENT_NOTE = "results statement filed with NSE"  # what the provisional record is (base.early_and_exact; filings.PRELIMINARY_KINDS)
 UNREADABLE_DIFFERS = "differs from the XBRL of the quarter"
+PRESS_RELEASE_NOTE = "press release"  # what a supplementary record's equity comes from (filings: "equity from the press release published ...")
 
 
 def nse_time(*texts: str | None) -> pd.Timestamp:
@@ -119,11 +120,36 @@ def missing(error: BaseException) -> bool:
     return isinstance(error, requests.HTTPError) and error.response is not None and error.response.status_code == 404
 
 
+def press_release_entry(period: pd.Period, item: dict) -> dict:
+    """The index entry of an attachment checked for the press release's balance sheet of a quarter (without its outcome)."""
+    end = period.end_time.normalize()
+    return {"kind": "press_release", "period": f"{end:%Y-%m-%d}", "title": nse.PRESS_RELEASE_TITLE.format(end=nse.period_end_text(end)),
+            "published": f"{item['published']:%Y-%m-%dT%H:%M:%S}", "url": item["url"], "category": item["category"]}
+
+
 def statement_entry(period: pd.Period, item: dict) -> dict:
     """The index entry of an attachment checked as the results statement of a quarter (without its outcome)."""
     end = period.end_time.normalize()
     return {"kind": "statement", "period": f"{end:%Y-%m-%d}", "title": nse.STATEMENT_TITLE.format(end=nse.period_end_text(end)),
             "published": f"{item['published']:%Y-%m-%dT%H:%M:%S}", "url": item["url"], "category": item["category"]}
+
+
+def equity_before(press_release: dict | None, xbrl: dict) -> set[str]:
+    """{"equity"} when a press release gave the quarter's equity (checked equal to the XBRL's) no later than the XBRL, else nothing."""
+    if press_release is None or pd.Timestamp(press_release["published"]) > pd.Timestamp(xbrl["published"]):
+        return set()
+    return {"equity"} if same_figures(press_release["figures"], xbrl["figures"]) else set()
+
+
+def known_equity(index: list[dict]) -> dict[str, float]:
+    """Period end -> the equity attributable to the shareholders that a saved statement, XBRL or press release gives for it."""
+    out: dict[str, float] = {}
+    for e in sorted(index, key=lambda e: e["published"]):
+        if e.get("file") and "equity" in e.get("figures", {}):
+            out.setdefault(e["period"], e["figures"]["equity"])
+        for end, value in (e.get("march_equity") or {}).items() if e.get("file") else ():
+            out.setdefault(end, value)
+    return out
 
 
 def same_figures(statement: dict[str, float], xbrl: dict[str, float]) -> bool:
@@ -183,6 +209,10 @@ class NseProvider:
                 continue
             statements.setdefault(e["period"], e)
 
+        press_releases = {}
+        for e in sorted((e for e in index if e["kind"] == "press_release" and e.get("file")), key=lambda e: e["published"]):
+            press_releases.setdefault(e["period"], e)
+
         def filing(e: dict) -> Filing:
             return Filing(title=e["title"], published=pd.Timestamp(e["published"]), url=e["url"], content=(folder / e["file"]).read_bytes(), note=e.get("note", ""))
 
@@ -199,12 +229,15 @@ class NseProvider:
                 out.append(replace(filing(s), provisional=provisional))
             elif s is None:
                 out.append(filing(x))
-            elif set(x["figures"]) <= set(s["figures"]):  # the XBRL repeats the statement's figures (checked equal): nothing to replace
+            elif set(x["figures"]) <= set(s["figures"]) | equity_before(press_releases.get(period), x):  # the XBRL repeats what was public (checked equal)
                 if pd.Timestamp(s["published"]) >= since:
                     out.append(replace(filing(s), note="; ".join(n for n in (s.get("note", ""), f"figures confirmed by the {x['title']} published {pd.Timestamp(x['published']):%Y-%m-%d %H:%M}") if n)))
             else:  # the XBRL adds a figure the statement could not give (the equity of a balance sheet that could not be read)
                 out += early_and_exact(filing(s), filing(x), STATEMENT_NOTE)
-        return sorted(out, key=lambda f: f.published)
+        for period, e in press_releases.items():  # the equity at the end of the quarter, from the press release's own time
+            if pd.Timestamp(e["published"]) >= since:
+                out.append(replace(filing(e), url=f"{e['url']}#page={e['page']}", supplement=True, note=PRESS_RELEASE_NOTE))
+        return sorted(out, key=lambda f: (f.published, f.supplement))
 
     # ---- fetching -------------------------------------------------------------------------------------------------------------------
 
@@ -213,7 +246,7 @@ class NseProvider:
         if code is None:
             raise ValueError(f"{symbol}: no NSE symbol is known (add it to COMPANIES in providers/nse.py)")
         first = FIRST_QUARTER[symbol.upper()]
-        known = {e["url"] for e in index}
+        known = {e["url"] for e in index if e["kind"] != "press_release"}
 
         documents = self._xbrl_list(code)  # the XBRL first: a statement is compared with its quarter's XBRL when that is saved
         for d in documents:
@@ -231,7 +264,8 @@ class NseProvider:
             self._save(folder, index)  # saved as it grows: a later failure does not lose the documents already fetched
 
         candidates: dict[pd.Period, list[dict]] = {}
-        for a in self.http_json(ANNOUNCEMENTS.format(code=code)):
+        announcements = self.http_json(ANNOUNCEMENTS.format(code=code))
+        for a in announcements:
             if not a.get("attchmntFile") or not (a.get("desc") in RESULTS_CATEGORIES or "financial result" in (a.get("attchmntText") or "").lower()):
                 continue
             published = nse_time(a.get("an_dt"), a.get("exchdisstime"))
@@ -264,6 +298,67 @@ class NseProvider:
                 self._save(folder, index)
                 if entry.get("file"):
                     break
+
+        # the press releases: inside the results statement's attachment (until 2023), or an announcement of their own the same day
+        results_days = {(p, i["published"].normalize()) for p, items in candidates.items() for i in items}
+        releases = {p: list(items) for p, items in candidates.items()}
+        for a in announcements:
+            if a.get("desc") != "Press Release" or not a.get("attchmntFile"):
+                continue
+            published = nse_time(a.get("an_dt"), a.get("exchdisstime"))
+            period = results_period(published)
+            if (period, published.normalize()) in results_days:
+                releases[period].append({"published": published, "url": a["attchmntFile"], "category": "Press Release"})
+        checked = {e["url"] for e in index if e["kind"] == "press_release"}
+        for period, items in sorted(releases.items()):
+            if any(e["kind"] == "press_release" and e["period"] == f"{period.end_time:%Y-%m-%d}" and e.get("file") for e in index):
+                continue
+            for item in sorted(items, key=lambda i: i["published"]):
+                if item["url"] in checked:
+                    continue
+                try:
+                    entry = self._check_press_release(symbol, folder, period, item, index)
+                except Exception as e:
+                    if self.mirror is not None and refused(e):
+                        raise
+                    if missing(e):
+                        entry = {**press_release_entry(period, item), "unreadable": f"NSE's archive does not have the file ({e})"}
+                    else:
+                        print(f"ERROR {symbol}: {item['category']} of {item['published']} ({item['url']}) cannot be read ({type(e).__name__}: {e}); tried again on the next update", file=sys.stderr)
+                        break
+                index.append(entry)
+                checked.add(entry["url"])
+                self._save(folder, index)
+                if entry.get("file"):
+                    break
+
+    def _check_press_release(self, symbol: str, folder: Path, period: pd.Period, item: dict, index: list[dict]) -> dict:
+        """Download an attachment that may hold the quarter's press release; its index entry, with the balance sheet page saved when it
+        can be read and its figures agree with what is known (see nse_indas.read_press_release_balance)."""
+        entry = press_release_entry(period, item)
+        content = self.http.get_bytes(item["url"], cache=False)
+        end = period.end_time.normalize()
+        try:
+            pdf = statement_pdf(content)
+            march_equity, equity, page = nse.read_press_release_balance(nse.page_texts(pdf), period)
+            march, quarter_end = f"{nse.previous_march(period):%Y-%m-%d}", f"{end:%Y-%m-%d}"
+            known = known_equity(index)
+            march_value, quarter_value = march_equity * nse.CRORE, equity * nse.CRORE
+            if quarter_end in known and abs(known[quarter_end] - quarter_value) > 1e-6:
+                raise nse.StatementUnreadable(f"its equity {quarter_value:,.0f} is not the {known[quarter_end]:,.0f} of the results statement or XBRL")
+            if march in known:
+                if abs(known[march] - march_value) > 1e-6:
+                    raise nse.StatementUnreadable(f"its equity at {march} ({march_value:,.0f}) is not the known {known[march]:,.0f}")
+            elif quarter_end not in known:
+                raise nse.StatementUnreadable(f"its equity at {march} cannot be checked: no saved document gives it")
+        except (nse.StatementUnreadable, ValueError, zipfile.BadZipFile) as e:
+            print(f"{symbol}: {item['category']} of {item['published']} ({item['url']}): no readable press release balance sheet ({e})", file=sys.stderr)
+            return {**entry, "unreadable": str(e)}
+        name = f"{entry['period']}_press_release_{PurePosixPath(item['url']).stem}.pdf"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(excerpt(pdf, [page]))
+        print(f"{symbol}: new document {entry['title']}, published {item['published']}", file=sys.stderr)
+        return {**entry, "file": name, "page": page + 1, "figures": {"equity": round(quarter_value, 6)}, "march_equity": {march: round(march_value, 6)}}
 
     def http_json(self, url: str):
         data = json.loads(self.http.get_bytes(url, cache=False))
@@ -324,9 +419,9 @@ class NseProvider:
     def _fetch_from_mirror(self, symbol: str, folder: Path, index: list[dict]) -> None:
         """Take the documents the scheduled workflow saved and this folder lacks from the repository mirror: the same files and index entries.
         Each document is registered as soon as its file is written; one that cannot be fetched is an error for that document only."""
-        known = {e["url"] for e in index}
+        known = {(e["kind"], e["url"]) for e in index}
         for entry in self.mirror.read_json(symbol, "index.json"):
-            if entry["url"] in known:
+            if (entry["kind"], entry["url"]) in known:
                 continue
             if entry.get("file"):
                 try:
@@ -335,6 +430,6 @@ class NseProvider:
                     print(f"ERROR {symbol}: {entry['title']} ({entry['file']}) cannot be read from the repository mirror ({type(e).__name__}: {e}); not saved, tried again on the next update", file=sys.stderr)
                     continue
             index.append(entry)
-            known.add(entry["url"])
+            known.add((entry["kind"], entry["url"]))
             self._save(folder, index)
 

@@ -172,6 +172,20 @@ def test_a_balance_sheet_that_fails_its_check_only_drops_the_equity():
     assert found["profit"] == 13884
 
 
+def test_press_release_balance_sheet():
+    page = press_release("June 30, 2026", "March 31, 2026", ("1,07,240", "1,09,633"))
+    assert nse.read_press_release_balance(["cover", page], pd.Period("2026Q2")) == (107240.0, 109633.0, 1)
+    year_end = page.replace("As at March 31, 2026 and June 30, 2026", "As at March 31, 2025, and March 31, 2026")  # with a comma (April 2026)
+    assert nse.read_press_release_balance([year_end], pd.Period("2026Q1"))[:2] == (107240.0, 109633.0)
+    with pytest.raises(nse.StatementUnreadable, match="not at the last March 31 and the quarter end"):
+        nse.read_press_release_balance([page], pd.Period("2026Q3"))
+    with pytest.raises(nse.StatementUnreadable, match="not a well-formed number"):
+        nse.read_press_release_balance([page.replace("1,09,633", "1,09,6S3")], pd.Period("2026Q2"))
+    with pytest.raises(nse.StatementUnreadable, match="no Ind AS consolidated balance sheet"):
+        nse.read_press_release_balance([BALANCE, STATEMENT], pd.Period("2026Q3"))  # the results statement's own balance sheet is not it
+    assert nse.parse_press_release(text_pdf([page]), pd.Period("2026Q2")).values == {"equity": [1096330.0]}
+
+
 def test_a_statement_with_images_only_is_unreadable():
     with pytest.raises(nse.StatementUnreadable, match="no consolidated statement"):
         nse.read_statement(["", "", "Independent Auditor's Report"])
@@ -224,7 +238,28 @@ def announcements():
          "attchmntText": "submitted to the Exchange, the financial results for the period ended June 30, 2026."},
         {"an_dt": "09-Jul-2026 15:56:21", "exchdisstime": "09-Jul-2026 15:56:23", "desc": "Financial Result Updates", "attchmntFile": ARCHIVE + "Q2_scan_again.pdf",
          "attchmntText": "submitted to the Exchange, the financial results for the period ended June 30, 2026."},
+        {"an_dt": "09-Jul-2026 15:58:06", "exchdisstime": "09-Jul-2026 15:58:07", "desc": "Press Release", "attchmntFile": ARCHIVE + "press_q2.pdf", "attchmntText": "press release"},
+        {"an_dt": "14-Jul-2026 11:30:12", "exchdisstime": "-", "desc": "Press Release", "attchmntFile": ARCHIVE + "deal.pdf", "attchmntText": "a deal"},  # not a results day
     ]
+
+
+def press_release(end: str, march: str, funds: tuple[str, str], assets: tuple[str, str] = ("1,82,351", "1,84,150")) -> str:
+    """The Ind AS balance sheet page of a press release (abridged from TCS's)."""
+    return f"""Ind-AS & IFRS
+Consolidated Statements of Financial Position
+(In millions of INR)
+Shareholders' Funds 1,093,760 1,117,690
+Earnings per share in INR 35.27 37.92 38.28
+Consolidated Balance Sheet
+As at {march} and {end}
+(In crores of INR)
+ASSETS
+Property and equipment 13,697 14,029
+Total Assets {assets[0]} {assets[1]}
+EQUITY AND LIABILITIES
+Shareholders' Funds {funds[0]} {funds[1]}
+Non-controlling interests 1,238 995
+Total Liabilities {assets[0]} {assets[1]}"""
 
 
 def responses():
@@ -236,7 +271,11 @@ def responses():
             {"consolidated": "Consolidated", "qe_Date": "30-SEP-2026", "broadcast_Date": "08-Oct-2026 22:07:33", "creation_Date": "08-Oct-2026 22:08:10", "xbrl": ARCHIVE + "xbrl/q3.xml"},
             {"consolidated": "Standalone", "qe_Date": "30-SEP-2026", "broadcast_Date": "08-Oct-2026 22:07:30", "creation_Date": "08-Oct-2026 22:07:48", "xbrl": ARCHIVE + "xbrl/q3s.xml"},
             {"consolidated": "Consolidated", "qe_Date": "30-JUN-2026", "broadcast_Date": "09-Jul-2026 18:36:12", "creation_Date": "09-Jul-2026 18:36:20", "xbrl": ARCHIVE + "xbrl/q2.xml"},
+            {"consolidated": "Consolidated", "qe_Date": "31-MAR-2026", "broadcast_Date": "09-Apr-2026 23:42:16", "creation_Date": "09-Apr-2026 23:42:18", "xbrl": ARCHIVE + "xbrl/q1.xml"},
         ]}).encode(),
+        ARCHIVE + "xbrl/q1.xml": xbrl(end="2026-03-31", start="2026-01-01", revenue="706980000000", profit="137180000000", eps="37.92", equity="1072400000000"),
+        ARCHIVE + "press.pdf": text_pdf(["TCS press release", press_release("September 30, 2026", "March 31, 2026", ("1,07,240", "1,18,986"))]),
+        ARCHIVE + "press_q2.pdf": text_pdf(["TCS press release", press_release("June 30, 2026", "March 31, 2026", ("1,07,240", "1,09,633"))]),
         ARCHIVE + "xbrl/q3.xml": xbrl(),
         ARCHIVE + "xbrl/q2.xml": q2,
         ARCHIVE + "Q3_results.pdf": text_pdf(["Dear Sirs", STATEMENT, "Notes", BALANCE]),
@@ -260,35 +299,113 @@ class FakeHttp:
         return answer
 
 
-def test_provider_pairs_each_statement_with_its_xbrl(tmp_path, monkeypatch):
-    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))
-    filings = NseProvider(FakeHttp(responses()), tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
-    assert [(f.title, f"{f.published}", f.provisional, f.correction) for f in filings] == [
-        ("Ind AS XBRL of the consolidated results for the quarter ended June 30, 2026", "2026-07-09 18:36:20", False, False),
-        ("Results statement (PDF) for the quarter ended September 30, 2026", "2026-10-08 15:40:13", False, False),  # its XBRL adds nothing
-    ]
-    assert filings[1].note == "figures confirmed by the Ind AS XBRL of the consolidated results for the quarter ended September 30, 2026 published 2026-10-08 22:08"
+XBRL_Q1 = ("Ind AS XBRL of the consolidated results for the quarter ended March 31, 2026", "2026-04-09 23:42:18", False, False, False)
+XBRL_Q2 = ("Ind AS XBRL of the consolidated results for the quarter ended June 30, 2026", "2026-07-09 18:36:20", False, False, False)
+PRESS_Q2 = ("Press release (PDF) for the quarter ended June 30, 2026", "2026-07-09 15:58:07", False, False, True)
+STATEMENT_Q3 = ("Results statement (PDF) for the quarter ended September 30, 2026", "2026-10-08 15:40:13", False, False, False)
+PRESS_Q3 = ("Press release (PDF) for the quarter ended September 30, 2026", "2026-10-08 15:43:32", False, False, True)
+
+
+def view(filings):
+    return [(f.title, f"{f.published}", f.provisional, f.correction, f.supplement) for f in filings]
+
+
+def provider_filings(tmp_path, answers=None, http=None):
+    return NseProvider(http or FakeHttp(answers or responses()), tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
+
+
+@pytest.fixture(autouse=True)
+def from_the_first_quarter_of_2026(monkeypatch):
+    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q1"))
+
+
+def test_provider_pairs_each_statement_with_its_xbrl_and_press_release(tmp_path):
+    filings = provider_filings(tmp_path)
+    assert view(filings) == [XBRL_Q1, PRESS_Q2, XBRL_Q2, STATEMENT_Q3, PRESS_Q3]  # the statement's XBRL adds nothing: not a record of its own
+    assert filings[3].note == "figures confirmed by the Ind AS XBRL of the consolidated results for the quarter ended September 30, 2026 published 2026-10-08 22:08"
+    assert filings[1].url == ARCHIVE + "press_q2.pdf#page=2"  # the page of the press release's balance sheet in the original
     index = json.loads((tmp_path / "TCS.NS" / "index.json").read_text())
-    unreadable = [e for e in index if e.get("unreadable")]
-    assert [e["url"] for e in unreadable] == [ARCHIVE + "Q2_scan.pdf", ARCHIVE + "Q2_scan_again.pdf"]  # both checked, neither saved
+    unreadable = [(e["kind"], e["url"]) for e in index if e.get("unreadable")]
+    assert unreadable == [  # checked, not saved: the June statement's attachments are images only; the September statement holds no press release
+        ("press_release", ARCHIVE + "Q2_scan.pdf"), ("statement", ARCHIVE + "Q2_scan.pdf"),
+        ("press_release", ARCHIVE + "Q2_scan_again.pdf"), ("statement", ARCHIVE + "Q2_scan_again.pdf"),
+        ("press_release", ARCHIVE + "Q3_results.pdf"),
+    ]
     statement = next(e for e in index if e["kind"] == "statement" and e.get("file"))
     assert statement["pages"] == [2, 4] and len(PdfReader(tmp_path / "TCS.NS" / statement["file"]).pages) == 2  # only the pages read
-    assert ARCHIVE + "press.pdf" not in [e["url"] for e in index]
+    june = next(e for e in index if e["kind"] == "press_release" and e.get("file") and e["period"] == "2026-06-30")
+    assert june["figures"] == {"equity": 1096330.0} and june["march_equity"] == {"2026-03-31": 1072400.0} and june["page"] == 2
+    assert len(PdfReader(tmp_path / "TCS.NS" / june["file"]).pages) == 1
+    assert ARCHIVE + "deal.pdf" not in [e["url"] for e in index]  # a press release of another day is not a results press release
     assert ARCHIVE + "xbrl/q3s.xml" not in [e["url"] for e in index]  # the standalone XBRL is not taken
 
 
-def test_a_statement_without_its_balance_sheet_is_provisional_until_the_xbrl_adds_the_equity(tmp_path, monkeypatch):
-    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))
+def test_the_june_quarter_has_a_pb_from_the_press_release(tmp_path):
+    parsed = [parse_announcement(f, "nse_indas", IN) for f in provider_filings(tmp_path)]
+    history = build_history(parsed, fiscal_year_end=3, preliminary_kind="results statement")
+    equity = history.quarters["equity"][pd.Period("2026Q2")]
+    assert equity.value == 1096330.0 and equity.published == pd.Timestamp("2026-07-09 15:58:07")
+    assert equity.note == "equity from the Ind AS consolidated balance sheet of the press release"
+    june = history.ttm[history.ttm["report_date"] == pd.Timestamp("2026-06-30")].iloc[-1]
+    assert june["book_value_per_share"] == pytest.approx(1096330 / 3620, abs=1e-4)
+    detail = history.ttm_detail[list(history.ttm["report_date"]).index(pd.Timestamp("2026-06-30"))]
+    assert detail["equity_note"] == "equity from the Ind AS consolidated balance sheet of the press release"  # shown with the PB formula
+
+
+@pytest.mark.parametrize(
+    "funds, assets, reason",
+    [
+        (("1,07,250", "1,09,633"), ("1,82,351", "1,84,150"), "is not the known"),  # the March column misread
+        (("1,07,240", "1,09,633"), ("1,82,351", "1,84,160"), "are not its total liabilities"),
+    ],
+)
+def test_a_press_release_that_fails_a_check_is_unreadable(tmp_path, funds, assets, reason):
+    answers = responses()
+    answers[ARCHIVE + "press_q2.pdf"] = text_pdf(["TCS", press_release("June 30, 2026", "March 31, 2026", funds).replace(
+        "Total Assets 1,82,351 1,84,150", f"Total Assets {assets[0]} {assets[1]}")])
+    assert PRESS_Q2 not in view(provider_filings(tmp_path, answers))
+    index = json.loads((tmp_path / "TCS.NS" / "index.json").read_text())
+    assert reason in next(e for e in index if e["url"] == ARCHIVE + "press_q2.pdf")["unreadable"]
+
+
+def test_a_press_release_whose_march_equity_is_unknown_is_not_used(tmp_path, monkeypatch):
+    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))  # the March 2026 XBRL is not read
+    assert PRESS_Q2 not in view(provider_filings(tmp_path))
+    index = json.loads((tmp_path / "TCS.NS" / "index.json").read_text())
+    assert "cannot be checked" in next(e for e in index if e["url"] == ARCHIVE + "press_q2.pdf")["unreadable"]
+    assert PRESS_Q3 in view(provider_filings(tmp_path))  # a half year's is checked against the statement's equity instead
+
+
+def test_a_press_release_that_differs_from_the_statement_is_unreadable(tmp_path):
+    answers = responses()
+    answers[ARCHIVE + "press.pdf"] = text_pdf(["TCS", press_release("September 30, 2026", "March 31, 2026", ("1,07,240", "1,18,936"))])
+    assert PRESS_Q3 not in view(provider_filings(tmp_path, answers))
+    index = json.loads((tmp_path / "TCS.NS" / "index.json").read_text())
+    assert "is not the 1,189,860 of the results statement or XBRL" in next(e for e in index if e["url"] == ARCHIVE + "press.pdf")["unreadable"]
+
+
+def test_a_statement_without_its_balance_sheet_gets_the_equity_from_the_press_release(tmp_path):
     answers = responses()
     answers[ARCHIVE + "Q3_results.pdf"] = text_pdf(["Dear Sirs", STATEMENT, "Notes", BALANCE.replace("1,18,986", "1,18,936")])  # misread
-    filings = NseProvider(FakeHttp(answers), tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
-    assert [(f.title.split(" for ")[0], f.provisional, f.correction) for f in filings] == [
-        ("Ind AS XBRL of the consolidated results", False, False),
+    filings = provider_filings(tmp_path, answers)
+    assert view(filings)[-2:] == [STATEMENT_Q3, PRESS_Q3]  # the press release, before the XBRL, gives the equity: the XBRL adds nothing
+    history = build_history([parse_announcement(f, "nse_indas", IN) for f in filings], fiscal_year_end=3, preliminary_kind="results statement")
+    equity = history.quarters["equity"][pd.Period("2026Q3")]
+    assert equity.value == 1189860.0 and equity.published == pd.Timestamp("2026-10-08 15:43:32")
+    assert not history.ttm_detail[-1]["provisional"]
+
+
+def test_a_statement_without_its_balance_sheet_or_press_release_is_provisional_until_the_xbrl_adds_the_equity(tmp_path):
+    answers = responses()
+    answers[ARCHIVE + "Q3_results.pdf"] = text_pdf(["Dear Sirs", STATEMENT, "Notes", BALANCE.replace("1,18,986", "1,18,936")])
+    answers[ARCHIVE + "press.pdf"] = text_pdf(["a scan", ""])
+    filings = provider_filings(tmp_path, answers)
+    assert [(f.title.split(" for ")[0], f.provisional, f.correction) for f in filings][-2:] == [
         ("Results statement (PDF)", True, False),
         ("Ind AS XBRL of the consolidated results", False, True),
     ]
     parsed = [parse_announcement(f, "nse_indas", IN) for f in filings]
-    assert all(a.shares_label == PERIOD_END_SHARES for a in parsed)
+    assert all(a.shares_label == PERIOD_END_SHARES for a in parsed if not a.supplement)
     history = build_history(parsed, fiscal_year_end=3, preliminary_kind="results statement")
     q3 = history.quarters["eps"][pd.Period("2026Q3")]
     assert q3.value == 38.37 and q3.published == pd.Timestamp("2026-10-08 15:40:13")  # the same figure in both: the statement's time stays
@@ -298,61 +415,52 @@ def test_a_statement_without_its_balance_sheet_is_provisional_until_the_xbrl_add
     assert not history.ttm_detail[-1]["provisional"]
 
 
-def test_history_takes_the_statement_from_its_own_time(tmp_path, monkeypatch):
-    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))
-    filings = NseProvider(FakeHttp(responses()), tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
-    parsed = [parse_announcement(f, "nse_indas", IN) for f in filings]
-    assert all(a.shares_label == PERIOD_END_SHARES for a in parsed)
-    history = build_history(parsed, fiscal_year_end=3, preliminary_kind="results statement")
+def test_history_takes_the_statement_from_its_own_time(tmp_path):
+    history = build_history([parse_announcement(f, "nse_indas", IN) for f in provider_filings(tmp_path)], fiscal_year_end=3, preliminary_kind="results statement")
     q3 = history.quarters["eps"][pd.Period("2026Q3")]
     assert q3.value == 38.37 and q3.published == pd.Timestamp("2026-10-08 15:40:13")  # the same figure in both: the statement's time stays
     assert history.label(pd.Period("2026Q3")) == "FY2027Q2"
 
 
-def test_a_statement_that_differs_from_its_xbrl_is_unreadable(tmp_path, monkeypatch):
-    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))
+def test_a_statement_that_differs_from_its_xbrl_is_unreadable(tmp_path):
     answers = responses()
     answers[ARCHIVE + "xbrl/q3.xml"] = xbrl(eps="38.38")
-    filings = NseProvider(FakeHttp(answers), tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
-    assert [f.title.split(" for ")[0] for f in filings] == ["Ind AS XBRL of the consolidated results", "Ind AS XBRL of the consolidated results"]  # the statement is not used
+    filings = provider_filings(tmp_path, answers)
+    assert "Results statement (PDF) for the quarter ended September 30, 2026" not in [f.title for f in filings]
     index = json.loads((tmp_path / "TCS.NS" / "index.json").read_text())
     assert any("differs from the XBRL" in e.get("unreadable", "") for e in index)
 
 
-def test_partial_failure_saves_what_was_fetched_and_retries_the_rest(tmp_path, monkeypatch, capsys):
-    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))
+def test_partial_failure_saves_what_was_fetched_and_retries_the_rest(tmp_path, capsys):
     answers = responses()
     answers[ARCHIVE + "xbrl/q3.xml"] = requests.ConnectionError("reset")
     answers[ARCHIVE + "Q3_results.pdf"] = requests.ConnectionError("reset")
-    filings = NseProvider(FakeHttp(answers), tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
+    filings = provider_filings(tmp_path, answers)
     err = capsys.readouterr().err
-    assert err.count("ERROR TCS.NS") == 2
-    assert [f.title for f in filings] == ["Ind AS XBRL of the consolidated results for the quarter ended June 30, 2026"]
+    assert err.count("ERROR TCS.NS") == 3  # the September XBRL, and the statement's attachment twice (as statement and as press release)
+    assert view(filings) == [XBRL_Q1, PRESS_Q2, XBRL_Q2]
     index_path = tmp_path / "TCS.NS" / "index.json"
-    assert len(json.loads(index_path.read_text())) == 3  # the June XBRL and the two unreadable June statements are registered
+    assert len(json.loads(index_path.read_text())) == 7  # two XBRL, the June press release and the four checks of the two June scans
     http = FakeHttp(responses())
-    filings = NseProvider(http, tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
-    assert len(filings) == 2
+    filings = provider_filings(tmp_path, http=http)
+    assert view(filings) == [XBRL_Q1, PRESS_Q2, XBRL_Q2, STATEMENT_Q3, PRESS_Q3]
     assert ARCHIVE + "Q2_scan.pdf" not in http.calls and ARCHIVE + "xbrl/q2.xml" not in http.calls  # what was checked is not downloaded again
 
 
-def test_an_unreadable_entry_deleted_from_the_index_is_read_again(tmp_path, monkeypatch):
-    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))
-    NseProvider(FakeHttp(responses()), tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
+def test_an_unreadable_entry_deleted_from_the_index_is_read_again(tmp_path):
+    provider_filings(tmp_path)
     index_path = tmp_path / "TCS.NS" / "index.json"
-    index = [e for e in json.loads(index_path.read_text()) if e["url"] != ARCHIVE + "Q2_scan.pdf"]
+    index = [e for e in json.loads(index_path.read_text()) if (e["kind"], e["url"]) != ("statement", ARCHIVE + "Q2_scan.pdf")]
     index_path.write_text(json.dumps(index))
     http = FakeHttp(responses())
-    NseProvider(http, tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
+    provider_filings(tmp_path, http=http)
     assert http.calls.count(ARCHIVE + "Q2_scan.pdf") == 1
 
 
-def test_without_the_network_the_saved_documents_are_used(tmp_path, monkeypatch, capsys):
-    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))
-    NseProvider(FakeHttp(responses()), tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
+def test_without_the_network_the_saved_documents_are_used(tmp_path, capsys):
+    expected = view(provider_filings(tmp_path))
     offline = FakeHttp({url: requests.ConnectionError("offline") for url in responses()})
-    filings = NseProvider(offline, tmp_path).results_announcements("TCS.NS", datetime(2026, 1, 1))
-    assert len(filings) == 2 and "cannot reach NSE" in capsys.readouterr().err
+    assert view(provider_filings(tmp_path, http=offline)) == expected and "cannot reach NSE" in capsys.readouterr().err
 
 
 def test_same_figures():
@@ -370,10 +478,12 @@ def test_every_saved_document_parses_and_net_profit_over_eps_is_near_the_shares(
     index = json.loads((FOLDER / "index.json").read_text(encoding="utf-8"))
     for e in (e for e in index if e.get("file")):
         content = (FOLDER / e["file"]).read_bytes()
-        parsed = nse.parse_xbrl(content) if e["kind"] == "xbrl" else nse.parse_statement(content, nse.title_period(e["title"]))
-        v = parsed.values
+        period = nse.title_period(e["title"])
+        parse = {"xbrl": nse.parse_xbrl, "statement": lambda c: nse.parse_statement(c, period), "press_release": lambda c: nse.parse_press_release(c, period)}
+        v = parse[e["kind"]](content).values
         assert {k: round(x[0], 6) for k, x in sorted(v.items())} == e["figures"], e["file"]
-        assert abs(v["profit"][0] / v["eps"][0] / v["wa_shares"][0] - 1) < 0.03, e["file"]
+        if e["kind"] != "press_release":
+            assert abs(v["profit"][0] / v["eps"][0] / v["wa_shares"][0] - 1) < 0.03, e["file"]
 
 
 @saved
@@ -421,7 +531,6 @@ def test_on_cloud_run_the_mirror_gives_the_same_files_index_and_filings(tmp_path
     from valuation_monitor.providers.mirror import FilingsMirror
 
     monkeypatch.setattr(http_module.time, "sleep", lambda s: None)
-    monkeypatch.setitem(provider_module.FIRST_QUARTER, "TCS.NS", pd.Period("2026Q2"))
     github = tmp_path / "github"
     expected = NseProvider(FakeHttp(responses()), github).results_announcements("TCS.NS", datetime(2026, 1, 1))  # the scheduled workflow
 

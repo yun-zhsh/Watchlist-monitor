@@ -49,7 +49,8 @@ from valuation_monitor.audit import DILUTED_SHARES_LABEL, Component, num, shares
 from valuation_monitor.baidu_release import parse_baidu_filing
 from valuation_monitor.ifrs import parse_ifrs_statements
 from valuation_monitor.jp_tanshin import parse_jp_tanshin
-from valuation_monitor.nse_indas import parse_statement as parse_nse_statement, parse_xbrl as parse_nse_xbrl, title_period as nse_title_period
+from valuation_monitor.nse_indas import parse_press_release as parse_nse_press_release, parse_statement as parse_nse_statement
+from valuation_monitor.nse_indas import parse_xbrl as parse_nse_xbrl, title_period as nse_title_period
 from valuation_monitor.kifrs import parse_kifrs, parse_kifrs_deck
 from valuation_monitor.press_release import parse_press_release
 from valuation_monitor.release_eps import parse_adjusted_eps_release
@@ -434,6 +435,12 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
         values = {k: v[:1] for k, v in parsed.values.items()}  # its own quarter only
         return Announcement(
             parsed.period, filing.published, filing.url, parsed.currency, True, values, market.key, note=filing.note or INFOSYS_STATEMENTS_NOTE,
+            supplement=True, series_notes=dict(parsed.notes or {}),
+        )
+    if filing.supplement and fmt == "nse_indas":  # TCS's press release: only the equity at the end of its quarter (its Ind AS balance sheet)
+        parsed = parse_nse_press_release(filing.content, nse_title_period(filing.title))
+        return Announcement(
+            parsed.period, filing.published, filing.url, parsed.currency, True, parsed.values, market.key, note=filing.note,
             supplement=True, series_notes=dict(parsed.notes or {}),
         )
     if filing.supplement:  # a supplementary document whatever the layout of the main filings: only its Non-GAAP EPS is read

@@ -194,12 +194,14 @@ LABELS = {  # what a row's label (letters only) starts with
     "revenue": ("revenuefromoperations", "incomefromoperations", "revenue"),
     "other_income": ("otherincome",),
     "total_income": ("totalincome",),
+    "total_expenses": ("totalexpenses",),
+    "operating_profit": ("profitfromoperationsbeforeotherincome",),
     "profit_total": ("profitfortheperiod", "profitfortheyear", "netprofitfortheperiod", "netprofitfortheyear"),
     "owners": ("shareholdersofthecompany",),
     "minority": ("noncontrollinginterest",),
     "capital_row": ("paidupequitysharecapital",),
     "eps": ("earningsperequityshare", "basicanddilutedearningspershare", "earningspershare"),
-    "share_capital": ("sharecapital",),
+    "share_capital": ("sharecapital", "equitysharecapital"),
     "other_equity": ("otherequity",),
     "equity": ("equityattributabletoshareholdersofthecompany", "equityattributabletotheshareholdersofthecompany"),
 }
@@ -220,15 +222,23 @@ def statement_pages(texts: list[str]) -> tuple[int | None, int | None]:
     for i, t in enumerate(texts):
         letters = _letters(t)
         consolidated = "consolidated" in letters and "standalone" not in letters and "unconsolidated" not in letters
-        if statement is None and consolidated and "shareholdersofthecompany" in letters and "noncontrollinginterest" in letters and "totalincome" in letters:
+        if statement is None and consolidated and "shareholdersofthecompany" in letters and "noncontrollinginterest" in letters and (
+            "totalincome" in letters or "profitfromoperationsbeforeotherincome" in letters
+        ):
             statement = i
-        elif balance is None and consolidated and "balancesheet" in letters and "equityattributabletoshareholdersofthecompany" in letters.replace("theshareholders", "shareholders"):
+        elif balance is None and consolidated and ("balancesheet" in letters or "statementofassetsandliabilities" in letters) and "equityattributabletoshareholdersofthecompany" in letters.replace("theshareholders", "shareholders"):
             balance = i
     return statement, balance
 
 
+COLUMNS = ("this", "previous", "prior_year")  # the statement's quarter columns: this quarter, the previous quarter, the same quarter last year
+
+
 def read_statement(texts: list[str]) -> dict[str, float]:
-    """The figures of the quarter (first column) from the text of the statement's pages; raises StatementUnreadable."""
+    """The figures of the quarter (first column) from the text of the statement's pages; raises StatementUnreadable.
+
+    The comparison columns (the previous quarter, the same quarter last year) are added under "comparatives" only when every one of
+    their figures passes the same checks; otherwise only the quarter's own figures are returned."""
     statement, balance = statement_pages(texts)
     if statement is None:
         raise StatementUnreadable("no consolidated statement of results with text")
@@ -246,31 +256,11 @@ def read_statement(texts: list[str]) -> dict[str, float]:
                     rows.setdefault("minority", []).append(nxt[1])
                 rows.setdefault(key, []).append(tokens)
                 break
-    found = {}
-    for key, what in (("revenue", "revenue from operations"), ("other_income", "other income"), ("total_income", "total income"), ("profit_total", "profit for the period")):
-        if key not in rows:
-            raise StatementUnreadable(f"no row for the {what}")
-        found[key] = _first_number(rows[key][0], what)
-    # the first "Shareholders of the Company" / "Non-controlling interests" rows are the split of the profit (then OCI, comprehensive income)
-    if "owners" not in rows or "minority" not in rows:
-        raise StatementUnreadable("no split of the profit between the shareholders and non-controlling interests")
-    found["profit"] = _first_number(rows["owners"][0], "profit attributable to the shareholders")
-    found["minority"] = _first_number(rows["minority"][0], "profit attributable to non-controlling interests")
-    if "capital_row" not in rows:
-        raise StatementUnreadable("no row for the paid-up equity share capital")
-    found["capital"] = _first_number(rows["capital_row"][0], "paid-up equity share capital")
-    if "eps" not in rows:
-        raise StatementUnreadable("no row for the basic EPS")
-    found["eps"] = _first_number(rows["eps"][0], "basic EPS", eps=True)
-
-    if abs(found["revenue"] + found["other_income"] - found["total_income"]) > 0.5:
-        raise StatementUnreadable(f"revenue {found['revenue']:,.0f} + other income {found['other_income']:,.0f} is not the total income {found['total_income']:,.0f}")
-    if abs(found["profit"] + found["minority"] - found["profit_total"]) > 0.5:
-        raise StatementUnreadable(f"profit to the shareholders {found['profit']:,.0f} + to non-controlling interests {found['minority']:,.0f} is not the profit for the period {found['profit_total']:,.0f}")
-    implied = found["profit"] / found["eps"] if found["eps"] else 0.0
-    shares = found["capital"] / FACE_VALUE
-    if not shares or abs(implied / shares - 1) > SHARES_TOLERANCE:
-        raise StatementUnreadable(f"net profit / EPS ({implied:,.1f} crore shares) is not the paid-up capital / face value ({shares:,.1f} crore shares)")
+    found = _statement_column(rows, 0)
+    try:
+        found["comparatives"] = {name: _statement_column(rows, column) for column, name in enumerate(COLUMNS) if column}
+    except StatementUnreadable:
+        pass  # (a misread comparison column only costs the cross-check)
 
     if balance is not None:
         bs: dict[str, list[str]] = {}
@@ -283,16 +273,54 @@ def read_statement(texts: list[str]) -> dict[str, float]:
         try:
             found["equity"] = _read_equity(bs)
         except StatementUnreadable as e:
-            found["equity_unreadable"] = str(e)  # the balance sheet alone cannot be read: the equity comes from the XBRL (from 2022 on)
+            found["equity_unreadable"] = str(e)  # the balance sheet alone cannot be read: the equity comes from the XBRL or the press release
+        try:
+            found["march_equity"] = _read_equity(bs, 1)  # the second column: the end of the last fiscal year
+        except StatementUnreadable:
+            pass
     return found
 
 
-def _read_equity(bs: dict[str, list[str]]) -> float:
+def _statement_column(rows: dict[str, list[list[str]]], column: int) -> dict[str, float]:
+    """The figures of one quarter column of the statement, checked; raises StatementUnreadable."""
+    def number(key: str, what: str, eps: bool = False, n: int = 0) -> float:
+        if key not in rows:
+            raise StatementUnreadable(f"no row for the {what}")
+        return _first_number(rows[key][n][column:], what, eps)
+
+    found = {"revenue": number("revenue", "revenue from operations"), "profit_total": number("profit_total", "profit for the period")}
+    if "total_income" in rows:
+        found["other_income"] = number("other_income", "other income")
+        found["total_income"] = number("total_income", "total income")
+        if abs(found["revenue"] + found["other_income"] - found["total_income"]) > 0.5:
+            raise StatementUnreadable(f"revenue {found['revenue']:,.0f} + other income {found['other_income']:,.0f} is not the total income {found['total_income']:,.0f}")
+    else:  # the layout of the fiscal year 2017 (to March 2017): no total income row; revenue - expenses = profit from operations
+        found["total_expenses"] = number("total_expenses", "total expenses")
+        found["operating_profit"] = number("operating_profit", "profit from operations before other income")
+        if abs(found["revenue"] - found["total_expenses"] - found["operating_profit"]) > 0.5:
+            raise StatementUnreadable(f"revenue {found['revenue']:,.0f} - total expenses {found['total_expenses']:,.0f} is not the profit from operations {found['operating_profit']:,.0f}")
+    # the first "Shareholders of the Company" / "Non-controlling interests" rows are the split of the profit (then OCI, comprehensive income)
+    if "owners" not in rows or "minority" not in rows:
+        raise StatementUnreadable("no split of the profit between the shareholders and non-controlling interests")
+    found["profit"] = number("owners", "profit attributable to the shareholders")
+    found["minority"] = number("minority", "profit attributable to non-controlling interests")
+    found["capital"] = number("capital_row", "paid-up equity share capital")
+    found["eps"] = number("eps", "basic EPS", eps=True)
+    if abs(found["profit"] + found["minority"] - found["profit_total"]) > 0.5:
+        raise StatementUnreadable(f"profit to the shareholders {found['profit']:,.0f} + to non-controlling interests {found['minority']:,.0f} is not the profit for the period {found['profit_total']:,.0f}")
+    implied = found["profit"] / found["eps"] if found["eps"] else 0.0
+    shares = found["capital"] / FACE_VALUE
+    if not shares or abs(implied / shares - 1) > SHARES_TOLERANCE:
+        raise StatementUnreadable(f"net profit / EPS ({implied:,.1f} crore shares) is not the paid-up capital / face value ({shares:,.1f} crore shares)")
+    return found
+
+
+def _read_equity(bs: dict[str, list[str]], column: int = 0) -> float:
     if set(bs) != {"share_capital", "other_equity", "equity"}:
         raise StatementUnreadable("the balance sheet lacks the share capital, other equity or equity attributable to the shareholders")
-    capital = _first_number(bs["share_capital"], "share capital")
-    other = _first_number(bs["other_equity"], "other equity")
-    equity = _first_number(bs["equity"], "equity attributable to the shareholders")
+    capital = _first_number(bs["share_capital"][column:], "share capital")
+    other = _first_number(bs["other_equity"][column:], "other equity")
+    equity = _first_number(bs["equity"][column:], "equity attributable to the shareholders")
     if abs(capital + other - equity) > 0.5:
         raise StatementUnreadable(f"share capital {capital:,.0f} + other equity {other:,.0f} is not the equity attributable to the shareholders {equity:,.0f}")
     return equity
@@ -306,14 +334,28 @@ def page_texts(pdf: bytes) -> list[str]:
     return [page.extract_text() or "" for page in reader.pages]
 
 
+# The statements of the first Ind AS year (the quarters to June 2016 - March 2017) give the quarters of the year before, restated under
+# Ind AS, in their comparison columns; those quarters have no Ind AS statement of their own (the statements of the fiscal year 2016 are
+# under Indian GAAP, not read), so the comparison columns of these statements are read too: the same quarter last year, the previous
+# quarter. They count from the statement's own publication time (filings.build_history). Later statements' comparison columns repeat
+# quarters that have records of their own and are not read.
+FIRST_IND_AS_YEAR = (pd.Period("2016Q2"), pd.Period("2017Q1"))
+
+
 def parse_statement(pdf: bytes, period: pd.Period) -> Parsed:
-    """The consolidated figures of the quarter from the results statement (PDF); raises StatementUnreadable when they cannot be read reliably."""
+    """The consolidated figures of the quarter from the results statement (PDF); raises StatementUnreadable when they cannot be read reliably.
+
+    A statement of the first Ind AS year also gives its comparison columns (when they pass the checks): this quarter, the same quarter
+    last year, the previous quarter (the order of Parsed)."""
     found = read_statement(page_texts(pdf))
+    columns = [found]
+    if FIRST_IND_AS_YEAR[0] <= period <= FIRST_IND_AS_YEAR[1] and "comparatives" in found:
+        columns += [found["comparatives"]["prior_year"], found["comparatives"]["previous"]]
     values = {
-        "revenue": [found["revenue"] * CRORE],
-        "profit": [found["profit"] * CRORE],
-        "eps": [found["eps"]],
-        "wa_shares": [found["capital"] / FACE_VALUE * CRORE],
+        "revenue": [c["revenue"] * CRORE for c in columns],
+        "profit": [c["profit"] * CRORE for c in columns],
+        "eps": [c["eps"] for c in columns],
+        "wa_shares": [c["capital"] / FACE_VALUE * CRORE for c in columns],
     }
     if "equity" in found:
         values["equity"] = [found["equity"] * CRORE]
@@ -396,3 +438,69 @@ def parse_press_release(pdf: bytes, period: pd.Period) -> Parsed:
     """The equity at the end of the quarter from the press release's balance sheet (INR millions)."""
     _, equity, _ = read_press_release_balance(page_texts(pdf), period)
     return Parsed(CURRENCY, {"equity": [equity * CRORE]}, period, notes={"equity": PRESS_RELEASE_EQUITY_NOTE})
+
+
+# ---- The press release's Ind AS statement of profit and loss (a copy supplied by the maintainer, see providers/nse.py) -----------------
+# For a quarter whose results statement on NSE is a scan that cannot be read, the maintainer supplied TCS's press release of the results
+# from tcs.com (the same document as the press release in NSE's scan). Its "Consolidated Statement of Profit and Loss" has the quarter in
+# the last column of the table headed "For the Quarter ended <dates>" (two or three quarters; the year-end release also has a year table,
+# not read). Read only when the last date of the heading is the quarter end, every row has one figure per date and: INCOME (Revenue
+# from 2019) - Total Expenditure = Profit Before Taxes & Other Income; Profit After Taxes & Before Minority Interest (Non-controlling
+# interests from 2022) - Minority Interest = Net Profit. It has no share count.
+QUARTER_TABLE_RE = re.compile(rf"For\s+the\s+Quarters?\s+ended\s+(?P<dates>(?:{MONTHS}\s*\d{{1,2}}\s*,\s*\d{{4}}[\s,]*(?:and\s+)?)+)")
+DATE_RE = re.compile(rf"{MONTHS}\s*\d{{1,2}}\s*,\s*\d{{4}}")
+PRESS_RELEASE_ROWS = {  # key -> the row's label (letters only); the EPS label goes on with the currency ("Earnings per share in INR")
+    "income": ("income", "revenue"), "expenditure": ("totalexpenditure",), "before_other_income": ("profitbeforetaxesotherincome",),
+    "after_tax": ("profitaftertaxesbeforeminorityinterest", "profitaftertaxesbeforenoncontrollinginterests"),
+    "minority": ("minorityinterest", "noncontrollinginterests"), "net_profit": ("netprofit",), "eps": ("earningspershare",),
+}
+
+
+def read_press_release_results(texts: list[str], period: pd.Period) -> dict[str, float]:
+    """Revenue, net profit and basic EPS of the quarter from the press release's Ind AS statement of profit and loss (INR crore, INR)."""
+    end = period.end_time.normalize()
+    for text in texts:
+        at = text.find("Consolidated Statement of Profit and Loss")
+        while at >= 0:
+            part = text[at:]
+            heading = QUARTER_TABLE_RE.search(" ".join(part[:300].split()))
+            if heading is not None:
+                dates = [_date(d) for d in DATE_RE.findall(heading.group("dates"))]
+                if dates and dates[-1] == end:
+                    return _press_release_column(part, len(dates))
+            at = text.find("Consolidated Statement of Profit and Loss", at + 1)
+    raise StatementUnreadable("no Ind AS statement of profit and loss of the quarter in the press release")
+
+
+def _press_release_column(part: str, columns: int) -> dict[str, float]:
+    rows: dict[str, list[str]] = {}
+    for line in part.splitlines():
+        label, tokens = _row(line)
+        for key, labels in PRESS_RELEASE_ROWS.items():
+            if key not in rows and (label.startswith(labels[0]) if key == "eps" else label in labels):
+                rows[key] = tokens
+        if "eps" in rows:
+            break
+    if set(rows) != set(PRESS_RELEASE_ROWS):
+        raise StatementUnreadable(f"the press release's statement of profit and loss lacks {sorted(set(PRESS_RELEASE_ROWS) - set(rows))}")
+    found = {}
+    for key, tokens in rows.items():
+        if len(tokens) != columns:
+            raise StatementUnreadable(f"the press release's row for {key} has {len(tokens)} figures, not {columns}")
+        found[key] = _first_number(tokens[columns - 1:], key, eps=key == "eps")
+    if abs(found["income"] - found["expenditure"] - found["before_other_income"]) > 0.5:
+        raise StatementUnreadable("the press release's income - expenditure is not its profit before taxes and other income")
+    if abs(found["after_tax"] - found["minority"] - found["net_profit"]) > 0.5:
+        raise StatementUnreadable("the press release's profit after taxes - minority interest is not its net profit")
+    return {"revenue": found["income"], "profit": found["net_profit"], "eps": found["eps"]}
+
+
+def is_press_release(title: str) -> bool:
+    """Whether a record with this title is a press release (its statement of profit and loss), not a results statement or XBRL."""
+    return title.startswith(PRESS_RELEASE_TITLE.split(" for ")[0])
+
+
+def parse_press_release_results(pdf: bytes, period: pd.Period) -> Parsed:
+    """The quarter's revenue, net profit and EPS from a supplied copy of the press release (INR millions); no share count."""
+    found = read_press_release_results(page_texts(pdf), period)
+    return Parsed(CURRENCY, {"revenue": [found["revenue"] * CRORE], "profit": [found["profit"] * CRORE], "eps": [found["eps"]]}, period)

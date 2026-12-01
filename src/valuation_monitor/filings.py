@@ -49,7 +49,8 @@ from valuation_monitor.audit import DILUTED_SHARES_LABEL, Component, num, shares
 from valuation_monitor.baidu_release import parse_baidu_filing
 from valuation_monitor.ifrs import parse_ifrs_statements
 from valuation_monitor.jp_tanshin import parse_jp_tanshin
-from valuation_monitor.nse_indas import parse_press_release as parse_nse_press_release, parse_statement as parse_nse_statement
+from valuation_monitor.nse_indas import is_press_release as nse_is_press_release, parse_press_release as parse_nse_press_release
+from valuation_monitor.nse_indas import parse_press_release_results as parse_nse_press_release_results, parse_statement as parse_nse_statement
 from valuation_monitor.nse_indas import parse_xbrl as parse_nse_xbrl, title_period as nse_title_period
 from valuation_monitor.kifrs import parse_kifrs, parse_kifrs_deck
 from valuation_monitor.press_release import parse_press_release
@@ -160,9 +161,9 @@ PROVISIONAL_NOTES = {
     "CN": "comes from the express report (not audited by the accounting firm, so it may differ slightly from the final report numbers); it is replaced automatically when the report is out",
     "*": "is preliminary and is replaced automatically when the official report is out",
 }
-PRELIMINARY_KINDS = {"cn_report": "express report", "skhynix_statements": "earnings presentation", "kifrs_statements": "earnings call presentation", "nse_indas": "results statement"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
+PRELIMINARY_KINDS = {"cn_report": "express report", "skhynix_statements": "earnings presentation", "kifrs_statements": "earnings call presentation", "nse_indas": "results statement or press release"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
 PROVISIONAL_FORMAT_NOTES = {  # a layout whose preliminary data differs from that of the other stocks of its market; used instead of PROVISIONAL_NOTES
-    "nse_indas": "comes from the results statement filed with NSE (PDF); it is replaced automatically by the figures of the Ind AS XBRL of the same results, from the time NSE published the XBRL",
+    "nse_indas": "comes from the results statement filed with NSE (PDF) or from the press release of the results (its statement of profit and loss); it is replaced automatically by the figures of the Ind AS XBRL of the same results, from the time NSE published the XBRL",
     "skhynix_statements": "comes from the earnings presentation (before the auditors' review; revenue, net profit and equity in KRW billions, net profit and equity including non-controlling interests); it is replaced automatically by the figures of the English report, from the time the Korean statements are filed on DART",
 }
 
@@ -470,9 +471,13 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
             filing.provisional, "" if parsed.quarterly else "full year", note=filing.note, series_notes=dict(parsed.notes or {}),
             correction=filing.correction,
         )
-    if fmt == "nse_indas":  # India: the results statement filed with NSE (PDF) or the Ind AS XBRL of the same results
-        is_xbrl = filing.content.lstrip()[:1] == b"<"
-        parsed = parse_nse_xbrl(filing.content) if is_xbrl else parse_nse_statement(filing.content, nse_title_period(filing.title))
+    if fmt == "nse_indas":  # India: the results statement filed with NSE (PDF), the Ind AS XBRL of the same results, or the press release (its P&L)
+        if filing.content.lstrip()[:1] == b"<":
+            parsed = parse_nse_xbrl(filing.content)
+        elif nse_is_press_release(filing.title):
+            parsed = parse_nse_press_release_results(filing.content, nse_title_period(filing.title))
+        else:
+            parsed = parse_nse_statement(filing.content, nse_title_period(filing.title))
         return Announcement(
             parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
             filing.provisional, "", PERIOD_END_SHARES, filing.note, correction=filing.correction,

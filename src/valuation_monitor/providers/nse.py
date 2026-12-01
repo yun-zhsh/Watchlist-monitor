@@ -44,7 +44,7 @@ import io
 import json
 import sys
 import zipfile
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
@@ -62,7 +62,7 @@ ANNOUNCEMENTS = API + "corporate-announcements?index=equities&symbol={code}"
 FINANCIAL_RESULTS = API + "corporates-financial-results?index=equities&symbol={code}&period=Quarterly"
 INTEGRATED_RESULTS = API + "integrated-filing-results?index=equities&symbol={code}&type=Integrated%20Filing-%20Financials"
 COMPANIES = {"TCS.NS": "TCS"}  # Yahoo symbol -> NSE symbol
-FIRST_QUARTER = {"TCS.NS": pd.Period("2018Q1")}  # the first quarter read: the earlier results statements on NSE are scans without text
+FIRST_QUARTER = {"TCS.NS": pd.Period("2016Q2")}  # the first quarter read: the first of the Ind AS statements (Indian GAAP before, not read)
 FIRST_XBRL_QUARTER = pd.Period("2018Q3")  # NSE has the XBRL of the quarterly results from the quarter to September 2018
 REQUEST_INTERVAL = 1.0  # seconds between two requests to NSE
 RESULTS_CATEGORIES = ("Financial Result Updates", "Outcome of Board Meeting")
@@ -71,6 +71,133 @@ TIME_FORMAT = "%d-%b-%Y %H:%M:%S"
 STATEMENT_NOTE = "results statement filed with NSE"  # what the provisional record is (base.early_and_exact; filings.PRELIMINARY_KINDS)
 UNREADABLE_DIFFERS = "differs from the XBRL of the quarter"
 PRESS_RELEASE_NOTE = "press release"  # what a supplementary record's equity comes from (filings: "equity from the press release published ...")
+PRESS_RELEASE_KIND = "press release filed with NSE"  # what the provisional record is when it is the press release (base.early_and_exact)
+
+# ---- copies supplied by the maintainer -------------------------------------------------------------------------------------------
+# NSE's attachments of TCS's results from the quarter to June 2016 to the quarter to December 2020 are scans: the statement pages and the
+# press release pages are images, or have a text layer from character recognition that misreads digits. The maintainer downloaded the
+# same documents from TCS's website (tcs.com, by hand in a browser) and supplied them; only the pages read are kept, unchanged, in the
+# package (src/valuation_monitor/supplied/TCS.NS/; README, "Tata Consultancy Services: copies from tcs.com"). Each copy is tied to NSE's attachment with the same document:
+# its figures count from the time NSE published that attachment (the time of the attachment's own index entry, so a copy is only used
+# once NSE's attachment is in the index), and the record links to NSE's attachment and the page there. Every figure read was compared
+# with the scan by eye (rendered pages); the provider checks again what can be checked: the reader's own checks, equality with the XBRL
+# of the quarter where there is one, and the March column of a balance sheet against the March equity known.
+# A copy is only used where NSE's own attachment cannot be read: a results statement for a quarter without a readable NSE statement;
+# the press release's statement of profit and loss likewise (a record of the press release, with the same pairing with the XBRL as a
+# statement); its balance sheet for a quarter without a readable NSE press release.
+SUPPLIED_DIR = "supplied"
+NSE_ARCHIVE = "https://nsearchives.nseindia.in/corporate/"
+
+
+@dataclass(frozen=True)
+class SuppliedCopy:
+    period: str  # quarter end
+    reads: str  # "statement" (the results statement), "results" (the press release's P&L), "balance" (the press release's balance sheet)
+    file: str  # under src/valuation_monitor/supplied/
+    nse_url: str  # NSE's attachment with the same document: publication time and link
+    nse_pages: tuple[int, ...]  # the pages in NSE's attachment (from 1) with what is read, compared with the copy by eye
+
+
+def _copies(symbol: str, rows: list[tuple[str, str, str, tuple[int, ...]]]) -> tuple[SuppliedCopy, ...]:
+    out = []
+    for period, reads, attachment, pages in rows:
+        kind = "results_statement" if reads == "statement" else "press_release"
+        out.append(SuppliedCopy(period, reads, f"{symbol}/{period}_{kind}.pdf", NSE_ARCHIVE + attachment, pages))
+    return tuple(out)
+
+
+SUPPLIED = {
+    "TCS.NS": _copies("TCS.NS", [
+        ("2016-06-30", "statement", "TCSQ1FY17_14072016161204.zip", (2,)),
+        ("2016-09-30", "statement", "TCSQ2FY17_13102016163349.zip", (5, 7)),
+        ("2016-12-31", "statement", "TCSJan122017_12012017153209.zip", (5,)),
+        ("2016-12-31", "balance", "TCSJan122017_12012017153209.zip", (21,)),
+        ("2017-03-31", "statement", "TCS_April182017_18042017170235.zip", (5, 7)),
+        ("2017-06-30", "statement", "TCS_13072017163639.zip", (7,)),
+        ("2017-06-30", "balance", "TCS_13072017163639.zip", (17,)),
+        ("2017-09-30", "statement", "TCS_12102017164004.zip", (2, 4)),
+        ("2017-12-31", "statement", "TCS_11012018172740.zip", (2,)),  # (NSE's press release of this quarter is the USD IFRS one: no INR balance sheet)
+        ("2018-06-30", "results", "SEFinancialresults_10072018170455.zip", (19,)),
+        ("2018-06-30", "balance", "SEFinancialresults_10072018170455.zip", (19,)),
+        ("2018-09-30", "results", "SELETTER_11102018164445.zip", (21,)),
+        ("2018-09-30", "balance", "SELETTER_11102018164445.zip", (21,)),
+        ("2018-12-31", "results", "SEIntimation_10012019165827.zip", (19,)),
+        ("2018-12-31", "balance", "SEIntimation_10012019165827.zip", (19,)),
+        ("2019-03-31", "results", "PostBMLetterMarch_12042019164041.zip", (23,)),
+        ("2019-03-31", "balance", "PostBMLetterMarch_12042019164041.zip", (24,)),
+        ("2019-06-30", "results", "TCSFinancialResultsJune2019_09072019171729.zip", (21,)),
+        ("2019-06-30", "balance", "TCSFinancialResultsJune2019_09072019171729.zip", (21,)),
+        ("2019-09-30", "results", "TCSfinal_10102019164134.zip", (30,)),
+        ("2019-09-30", "balance", "TCSfinal_10102019164134.zip", (30,)),
+        ("2019-12-31", "results", "SELetter_17012020160152.zip", (26,)),
+        ("2019-12-31", "balance", "SELetter_17012020160152.zip", (26,)),
+        ("2020-03-31", "results", "SEIntimation_16042020191313.zip", (32,)),
+        ("2020-03-31", "balance", "SEIntimation_16042020191313.zip", (33,)),
+        ("2020-06-30", "results", "SEFiling_09072020174941.zip", (25,)),
+        ("2020-06-30", "balance", "SEFiling_09072020174941.zip", (25,)),
+        ("2020-09-30", "balance", "FinancialResults_07102020183218.zip", (31,)),
+        ("2020-12-31", "balance", "SEIntimation_08012021180747.zip", (27,)),
+    ]),
+}
+SUPPLIED_NOTE = (
+    "read from the copy of the same document on tcs.com supplied by the maintainer (src/valuation_monitor/supplied/{file}) "
+    "because NSE's attachment is a scan, and used from NSE's publication time"
+)  # no "; " in a note: the saved note column joins the notes with it
+
+
+def supplied_content(file: str) -> bytes:
+    from importlib.resources import files
+
+    return files("valuation_monitor").joinpath(SUPPLIED_DIR, *file.split("/")).read_bytes()
+
+
+def check_balance(period: pd.Period, march_value: float, quarter_value: float, known: dict[str, float]) -> None:
+    """Raise StatementUnreadable unless a press release's balance sheet agrees with the equity known (see nse_indas.read_press_release_balance)."""
+    march, quarter_end = f"{nse.previous_march(period):%Y-%m-%d}", f"{period.end_time:%Y-%m-%d}"
+    if quarter_end in known and abs(known[quarter_end] - quarter_value) > 1e-6:
+        raise nse.StatementUnreadable(f"its equity {quarter_value:,.0f} is not the {known[quarter_end]:,.0f} of the results statement or XBRL")
+    if march in known:
+        if abs(known[march] - march_value) > 1e-6:
+            raise nse.StatementUnreadable(f"its equity at {march} ({march_value:,.0f}) is not the known {known[march]:,.0f}")
+    elif quarter_end not in known:
+        raise nse.StatementUnreadable(f"its equity at {march} cannot be checked: no saved document gives it")
+
+
+def supplied_entries(symbol: str, index: list[dict]) -> list[dict]:
+    """Index entries for the supplied copies whose NSE attachment is in the index (its time), checked; a copy that fails is left out
+    with a WARNING. In order of publication; a balance sheet is checked against the equity of the index and of the copies before it."""
+    published = {e["url"]: e["published"] for e in index}
+    copies = sorted((c for c in SUPPLIED.get(symbol.upper(), ()) if c.nse_url in published), key=lambda c: (published[c.nse_url], c.reads != "statement"))
+    xbrl = {e["period"]: e for e in index if e["kind"] == "xbrl" and e.get("file")}
+    out: list[dict] = []
+    for c in copies:
+        period = pd.Period(c.period, freq="Q")
+        end = nse.period_end_text(period.end_time.normalize())
+        entry = {"kind": "press_release" if c.reads == "balance" else "statement", "period": c.period, "published": published[c.nse_url],
+                 "url": c.nse_url, "supplied": c.file, "page": c.nse_pages[-1], "pages": list(c.nse_pages)}
+        try:
+            pdf = supplied_content(c.file)
+            if c.reads == "balance":
+                march_equity, equity, _ = nse.read_press_release_balance(nse.page_texts(pdf), period)
+                march_value, quarter_value = march_equity * nse.CRORE, equity * nse.CRORE
+                check_balance(period, march_value, quarter_value, known_equity(index + out))
+                entry |= {"title": nse.PRESS_RELEASE_TITLE.format(end=end), "figures": {"equity": round(quarter_value, 6)},
+                          "march_equity": {f"{nse.previous_march(period):%Y-%m-%d}": round(march_value, 6)}}
+            else:
+                parsed = nse.parse_statement(pdf, period) if c.reads == "statement" else nse.parse_press_release_results(pdf, period)
+                entry |= {"title": (nse.STATEMENT_TITLE if c.reads == "statement" else nse.PRESS_RELEASE_TITLE).format(end=end), "figures": figures(parsed)}
+                if c.reads == "statement":
+                    found = nse.read_statement(nse.page_texts(pdf))
+                    if "march_equity" in found:
+                        entry["march_equity"] = {f"{nse.previous_march(period):%Y-%m-%d}": round(found["march_equity"] * nse.CRORE, 6)}
+                x = xbrl.get(c.period)
+                if x is not None and not same_figures(entry["figures"], x["figures"]):
+                    raise nse.StatementUnreadable(f"{UNREADABLE_DIFFERS} ({entry['figures']} against {x['figures']})")
+        except (nse.StatementUnreadable, ValueError) as e:
+            print(f"WARNING {symbol}: the supplied copy {c.file} is not used ({e})", file=sys.stderr)
+            continue
+        out.append(entry)
+    return out
 
 
 def nse_time(*texts: str | None) -> pd.Timestamp:
@@ -145,9 +272,10 @@ def known_equity(index: list[dict]) -> dict[str, float]:
     """Period end -> the equity attributable to the shareholders that a saved statement, XBRL or press release gives for it."""
     out: dict[str, float] = {}
     for e in sorted(index, key=lambda e: e["published"]):
-        if e.get("file") and "equity" in e.get("figures", {}):
+        saved = e.get("file") or e.get("supplied")
+        if saved and "equity" in e.get("figures", {}):
             out.setdefault(e["period"], e["figures"]["equity"])
-        for end, value in (e.get("march_equity") or {}).items() if e.get("file") else ():
+        for end, value in (e.get("march_equity") or {}).items() if saved else ():
             out.setdefault(end, value)
     return out
 
@@ -201,6 +329,7 @@ class NseProvider:
         xbrl = {}
         for e in sorted((e for e in index if e["kind"] == "xbrl" and e.get("file")), key=lambda e: e["published"]):
             xbrl.setdefault(e["period"], e)  # the first XBRL of a quarter (a revised one later is not used)
+        supplied = supplied_entries(folder.name, index)
         statements = {}
         for e in sorted((e for e in index if e["kind"] == "statement" and e.get("file")), key=lambda e: e["published"]):
             x = xbrl.get(e["period"])
@@ -208,12 +337,20 @@ class NseProvider:
                 print(f"WARNING {e['title']} ({e['url']}): the figures read {e['figures']} are not the XBRL's {x['figures']}; not used", file=sys.stderr)
                 continue
             statements.setdefault(e["period"], e)
+        for e in supplied:  # where NSE's own statement cannot be read: the supplied statement or press release (checked against the XBRL)
+            if e["kind"] == "statement":
+                statements.setdefault(e["period"], e)
 
         press_releases = {}
         for e in sorted((e for e in index if e["kind"] == "press_release" and e.get("file")), key=lambda e: e["published"]):
             press_releases.setdefault(e["period"], e)
+        for e in supplied:
+            if e["kind"] == "press_release":
+                press_releases.setdefault(e["period"], e)
 
         def filing(e: dict) -> Filing:
+            if e.get("supplied"):
+                return Filing(title=e["title"], published=pd.Timestamp(e["published"]), url=e["url"], content=supplied_content(e["supplied"]), note=SUPPLIED_NOTE.format(file=e["supplied"]))
             return Filing(title=e["title"], published=pd.Timestamp(e["published"]), url=e["url"], content=(folder / e["file"]).read_bytes(), note=e.get("note", ""))
 
         out: list[Filing] = []
@@ -231,12 +368,15 @@ class NseProvider:
                 out.append(filing(x))
             elif set(x["figures"]) <= set(s["figures"]) | equity_before(press_releases.get(period), x):  # the XBRL repeats what was public (checked equal)
                 if pd.Timestamp(s["published"]) >= since:
-                    out.append(replace(filing(s), note="; ".join(n for n in (s.get("note", ""), f"figures confirmed by the {x['title']} published {pd.Timestamp(x['published']):%Y-%m-%d %H:%M}") if n)))
-            else:  # the XBRL adds a figure the statement could not give (the equity of a balance sheet that could not be read)
-                out += early_and_exact(filing(s), filing(x), STATEMENT_NOTE)
+                    early = filing(s)
+                    out.append(replace(early, note="; ".join(n for n in (early.note, f"figures confirmed by the {x['title']} published {pd.Timestamp(x['published']):%Y-%m-%d %H:%M}") if n)))
+            else:  # the XBRL adds a figure the statement could not give (the equity of a balance sheet that could not be read; the shares)
+                out += early_and_exact(filing(s), filing(x), PRESS_RELEASE_KIND if nse.is_press_release(s["title"]) else STATEMENT_NOTE)
         for period, e in press_releases.items():  # the equity at the end of the quarter, from the press release's own time
             if pd.Timestamp(e["published"]) >= since:
-                out.append(replace(filing(e), url=f"{e['url']}#page={e['page']}", supplement=True, note=PRESS_RELEASE_NOTE))
+                p = filing(e)
+                note = "; ".join(n for n in (PRESS_RELEASE_NOTE, p.note if e.get("supplied") else "") if n)
+                out.append(replace(p, url=f"{e['url']}#page={e['page']}", supplement=True, note=note))
         return sorted(out, key=lambda f: (f.published, f.supplement))
 
     # ---- fetching -------------------------------------------------------------------------------------------------------------------
@@ -341,16 +481,12 @@ class NseProvider:
         try:
             pdf = statement_pdf(content)
             march_equity, equity, page = nse.read_press_release_balance(nse.page_texts(pdf), period)
-            march, quarter_end = f"{nse.previous_march(period):%Y-%m-%d}", f"{end:%Y-%m-%d}"
-            known = known_equity(index)
+            march = f"{nse.previous_march(period):%Y-%m-%d}"
             march_value, quarter_value = march_equity * nse.CRORE, equity * nse.CRORE
-            if quarter_end in known and abs(known[quarter_end] - quarter_value) > 1e-6:
-                raise nse.StatementUnreadable(f"its equity {quarter_value:,.0f} is not the {known[quarter_end]:,.0f} of the results statement or XBRL")
-            if march in known:
-                if abs(known[march] - march_value) > 1e-6:
-                    raise nse.StatementUnreadable(f"its equity at {march} ({march_value:,.0f}) is not the known {known[march]:,.0f}")
-            elif quarter_end not in known:
-                raise nse.StatementUnreadable(f"its equity at {march} cannot be checked: no saved document gives it")
+            known = known_equity(index)
+            if march not in known and f"{end:%Y-%m-%d}" not in known:  # (the supplied copies only matter then)
+                known = known_equity(index + supplied_entries(symbol, index))
+            check_balance(period, march_value, quarter_value, known)
         except (nse.StatementUnreadable, ValueError, zipfile.BadZipFile) as e:
             print(f"{symbol}: {item['category']} of {item['published']} ({item['url']}): no readable press release balance sheet ({e})", file=sys.stderr)
             return {**entry, "unreadable": str(e)}

@@ -73,9 +73,13 @@ def test_the_adobe_cid_tables_ship_with_the_package_and_their_license():
 
 
 def test_the_supplied_originals_ship_with_the_package():
-    """Baidu's fourth-quarter 2020 statements supplied by the maintainer (see baidu_release.SUPPLIED_STATEMENTS) are package data, so the
-    image, the scheduled workflow and the MCP server read them without fetching anything."""
+    """Baidu's fourth-quarter 2020 statements and TCS's statements and press releases supplied by the maintainer (see
+    baidu_release.SUPPLIED_STATEMENTS and providers/nse.SUPPLIED) are package data, so the image, the scheduled workflow and the MCP
+    server read them without fetching anything."""
     from valuation_monitor.baidu_release import SUPPLIED_DIR, SUPPLIED_STATEMENTS
+    from valuation_monitor.providers import nse
 
     folder = ROOT / "src" / "valuation_monitor" / SUPPLIED_DIR
-    assert {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()} == set(SUPPLIED_STATEMENTS.values())
+    expected = set(SUPPLIED_STATEMENTS.values()) | {c.file for copies in nse.SUPPLIED.values() for c in copies}
+    assert nse.SUPPLIED_DIR == SUPPLIED_DIR
+    assert {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()} == expected

@@ -1162,5 +1162,24 @@
       "deck": "2026Q3_2026_3Q_conference_eng.pdf"
     },
     "kind": "deck"
+  },
+  {
+    "year": 2026,
+    "quarter": 3,
+    "kind": "statements",
+    "published": "2026-10-29T10:00:00",
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2026_con_quarter03_soi.pdf",
+    "files": {
+      "soi": "2026Q3_2026_con_quarter03_soi.pdf",
+      "bs": "2026Q3_2026_con_quarter03_bs.pdf",
+      "note": "2026Q3_2026_con_quarter03_note_eps.pdf"
+    },
+    "dart": {
+      "rcept_no": "20261116001482",
+      "filed": "2026-11-16T16:20:00",
+      "timed": true,
+      "kind": "quarterly report",
+      "note": "the exact figures count from the filing of the Korean quarterly report on DART (2026-11-16 16:20 Korea time, receipt number 20261116001482)"
+    }
   }
 ]

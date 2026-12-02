@@ -135,6 +135,8 @@ def test_xbrl_that_cannot_be_used(kwargs, message):
 
 def test_statement_gives_the_quarter_column():
     found = nse.read_statement(["auditor's report", STANDALONE, STATEMENT, BALANCE])
+    comparatives, march = found.pop("comparatives"), found.pop("march_equity")  # the other columns, read and checked the same way
+    assert comparatives["previous"]["eps"] == 36.9 and set(comparatives) == {"previous", "prior_year"} and march > 0
     assert found == {"revenue": 73188, "other_income": 1337, "total_income": 74525, "profit_total": 13934, "profit": 13884, "minority": 50,
                      "capital": 362, "eps": 38.37, "equity": 118986}
 
@@ -566,3 +568,163 @@ def test_the_monitor_gives_the_mirror_to_nse_only_when_set(tmp_path, monkeypatch
     assert Monitor(config, data_dir=tmp_path, cache_dir=tmp_path / "cache").loader.nse.mirror is None
     monkeypatch.setenv(MIRROR_ENV, MIRROR)
     assert Monitor(config, data_dir=tmp_path, cache_dir=tmp_path / "cache").loader.nse.mirror.base_url == MIRROR
+
+
+# --- the copies of the documents on tcs.com supplied by the maintainer (src/valuation_monitor/supplied/TCS.NS) ---
+# The figures below were compared by eye with the pages of NSE's scans of the same documents (providers/nse.SUPPLIED gives the page),
+# except the equity at December 2017, which NSE's attachment lacks (nse_indas.EQUITY_NOT_ON_NSE).
+
+SUPPLIED_FIGURES = {  # (quarter end, what is read) -> the figures (INR millions; EPS in INR), as nse.figures gives them
+    ("2016-06-30", "statement"): {"eps": 32.06, "profit": 63170.0, "revenue": 293050.0, "wa_shares": 1970.4},
+    ("2016-09-30", "statement"): {"eps": 33.43, "equity": 763870.0, "profit": 65860.0, "revenue": 292840.0, "wa_shares": 1970.4},
+    ("2016-12-31", "statement"): {"eps": 34.4, "profit": 67780.0, "revenue": 297350.0, "wa_shares": 1970.4},
+    ("2017-03-31", "statement"): {"eps": 33.52, "equity": 862140.0, "profit": 66080.0, "revenue": 296420.0, "wa_shares": 1970.4},
+    ("2017-06-30", "statement"): {"eps": 30.4, "profit": 59450.0, "revenue": 295840.0, "wa_shares": 1910.0},
+    ("2017-09-30", "statement"): {"eps": 33.67, "equity": 750540.0, "profit": 64460.0, "revenue": 305410.0, "wa_shares": 1910.0},
+    ("2017-12-31", "statement"): {"eps": 34.12, "profit": 65310.0, "revenue": 309040.0, "wa_shares": 1910.0},
+    ("2018-06-30", "results"): {"eps": 19.17, "profit": 73400.0, "revenue": 342610.0},
+    ("2018-09-30", "results"): {"eps": 20.66, "profit": 79010.0, "revenue": 368540.0},
+    ("2018-12-31", "results"): {"eps": 21.6, "profit": 81050.0, "revenue": 373380.0},
+    ("2019-03-31", "results"): {"eps": 21.65, "profit": 81260.0, "revenue": 380100.0},
+    ("2019-06-30", "results"): {"eps": 21.67, "profit": 81310.0, "revenue": 381720.0},
+    ("2019-09-30", "results"): {"eps": 21.43, "profit": 80420.0, "revenue": 389770.0},
+    ("2019-12-31", "results"): {"eps": 21.63, "profit": 81180.0, "revenue": 398540.0},
+    ("2020-03-31", "results"): {"eps": 21.45, "profit": 80490.0, "revenue": 399460.0},
+    ("2020-06-30", "results"): {"eps": 18.68, "profit": 70080.0, "revenue": 383220.0},
+}
+SUPPLIED_EQUITY = {  # quarter end -> (equity at the quarter end, at the last March 31) from the press release's balance sheet (INR millions)
+    "2016-12-31": (817420.0, 710720.0), "2017-06-30": (702240.0, 862140.0), "2017-12-31": (794780.0, 862140.0),
+    "2018-06-30": (856940.0, 851280.0), "2018-09-30": (761480.0, 851280.0), "2018-12-31": (832110.0, 851280.0),
+    "2019-03-31": (894460.0, 851280.0), "2019-06-30": (893250.0, 894460.0), "2019-09-30": (950320.0, 894460.0),
+    "2019-12-31": (830790.0, 894460.0), "2020-03-31": (841260.0, 894460.0), "2020-06-30": (896560.0, 841260.0),
+    "2020-09-30": (951370.0, 841260.0), "2020-12-31": (800180.0, 841260.0),
+}
+COPIES = provider_module.SUPPLIED["TCS.NS"]
+
+
+def nse_index_of_the_copies(folder: Path | None = None) -> list[dict]:
+    """NSE's index entries of the attachments the copies stand for (unreadable scans), with a made-up time of a day each, and NSE's
+    readable press release of March 2018 (the March 2018 equity the copies' balance sheets are checked against; its file in `folder`)."""
+    if folder is not None:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "march.pdf").write_bytes(b"%PDF")
+    out = [{"kind": "press_release", "period": "2018-03-31", "title": "Press release (PDF) for the quarter ended March 31, 2018", "published": "2018-04-19T17:54:01",
+            "url": ARCHIVE + "march.zip", "file": "march.pdf", "page": 20, "figures": {"equity": 851280.0}, "march_equity": {"2017-03-31": 862140.0}}]
+    for n, url in enumerate(dict.fromkeys(c.nse_url for c in COPIES)):
+        period = next(c.period for c in COPIES if c.nse_url == url)
+        out.append({"kind": "statement", "period": period, "title": "t", "published": f"{pd.Timestamp(period) + pd.Timedelta(days=12):%Y-%m-%d}T16:{n:02d}:00",
+                    "url": url, "category": "Financial Result Updates", "unreadable": "no consolidated statement of results with text"})
+    return out
+
+
+def test_every_supplied_copy_gives_the_figures_checked_against_nses_scans():
+    assert {(c.period, c.reads) for c in COPIES if c.reads != "balance"} == set(SUPPLIED_FIGURES)
+    assert {c.period for c in COPIES if c.reads == "balance"} == set(SUPPLIED_EQUITY)
+    for c in COPIES:
+        pdf = provider_module.supplied_content(c.file)
+        period = pd.Period(c.period, freq="Q")
+        if c.reads == "balance":
+            march, equity, _ = nse.read_press_release_balance(nse.page_texts(pdf), period)
+            assert (equity * nse.CRORE, march * nse.CRORE) == SUPPLIED_EQUITY[c.period], c.file
+        else:
+            parsed = nse.parse_statement(pdf, period) if c.reads == "statement" else nse.parse_press_release_results(pdf, period)
+            assert provider_module.figures(parsed) == SUPPLIED_FIGURES[(c.period, c.reads)], c.file
+        assert len(PdfReader(io.BytesIO(pdf)).pages) <= 2  # only the pages read
+        assert c.nse_url.startswith(ARCHIVE) and (c.nse_pages or c.period == "2017-12-31")
+
+
+def test_the_statements_of_the_first_ind_as_year_give_the_quarters_of_the_year_before():
+    """The quarter to June 2016 gives March 2016 and June 2015 (restated under Ind AS); the second and third quarters give September and
+    December 2015: so the quarter to December 2016 has the first complete TTM. Later statements give their own quarter only."""
+    def values(period):
+        file = next(c.file for c in COPIES if c.period == period and c.reads == "statement")
+        return nse.parse_statement(provider_module.supplied_content(file), pd.Period(period, freq="Q")).values
+    june = values("2016-06-30")  # this quarter, the same quarter last year, the previous quarter
+    assert june["revenue"] == [293050.0, 256680.0, 284490.0] and june["profit"] == [63170.0, 57470.0, 63410.0] and june["eps"] == [32.06, 29.17, 32.18]
+    assert values("2016-09-30")["revenue"][1] == 271650.0 and values("2016-12-31")["revenue"][1] == 273640.0
+    assert values("2017-03-31")["profit"] == [66080.0, 63400.0, 67780.0]  # March 2016 restated by 1 crore: the first published figure stays
+    assert values("2017-06-30")["revenue"] == [295840.0]
+
+
+def test_a_copy_is_used_from_the_time_of_nses_attachment_only():
+    assert provider_module.supplied_entries("TCS.NS", []) == []  # NSE's attachment not checked yet: no time, not used
+    index = nse_index_of_the_copies()
+    entries = provider_module.supplied_entries("TCS.NS", index)
+    assert len(entries) == len(COPIES)
+    published = {e["url"]: e["published"] for e in index}
+    assert all(e.get("supplied") for e in entries)
+    assert all(e["published"] == published[e["url"]] for e in entries)
+
+
+def test_a_copy_that_differs_from_the_xbrl_is_not_used(capsys):
+    index = nse_index_of_the_copies() + [{"kind": "xbrl", "period": "2018-09-30", "title": "x", "published": "2018-10-15T19:08:02", "url": "x.xml", "file": "x.xml",
+                                          "figures": {"eps": 20.67, "profit": 79010.0, "revenue": 368540.0, "wa_shares": 3750.0}}]
+    entries = provider_module.supplied_entries("TCS.NS", index)
+    assert ("2018-09-30", "statement") not in {(e["period"], e["kind"]) for e in entries}
+    assert "the supplied copy TCS.NS/2018-09-30_press_release.pdf is not used (differs from the XBRL of the quarter" in capsys.readouterr().err
+
+
+def test_a_balance_sheet_whose_march_equity_differs_is_not_used(monkeypatch, capsys):
+    index = nse_index_of_the_copies()
+    index[0]["figures"]["equity"] = 851290.0  # not the 85,128 crore of the June 2018 press release's March column
+    entries = provider_module.supplied_entries("TCS.NS", index)
+    assert ("2018-06-30", "press_release") not in {(e["period"], e["kind"]) for e in entries}
+    assert "its equity at 2018-03-31 (851,280) is not the known 851,290" in capsys.readouterr().err
+
+
+def test_the_records_of_the_copies(tmp_path):
+    """A supplied statement or press release where NSE's own cannot be read: its record links to NSE's attachment, from its time; a press
+    release with a later XBRL is the provisional record; the balance sheet is a supplement linking to its page in NSE's attachment."""
+    index = nse_index_of_the_copies(tmp_path / "TCS.NS")
+    filings = NseProvider(None, tmp_path)._filings(tmp_path / "TCS.NS", index, pd.Timestamp("2000-01-01"))
+    by = {(f.title, f.supplement): f for f in filings}
+    june = by[("Press release (PDF) for the quarter ended June 30, 2018", False)]
+    assert june.url == ARCHIVE + "SEFinancialresults_10072018170455.zip" and not june.provisional  # no XBRL for June 2018
+    assert june.note == provider_module.SUPPLIED_NOTE.format(file="TCS.NS/2018-06-30_press_release.pdf")
+    balance = by[("Press release (PDF) for the quarter ended June 30, 2018", True)]
+    assert balance.url == ARCHIVE + "SEFinancialresults_10072018170455.zip#page=19" and balance.note.startswith("press release; read from the copy")
+    december = by[("Press release (PDF) for the quarter ended December 31, 2017", True)]
+    assert december.url == ARCHIVE + "TCS_11012018172740.zip#" + provider_module.SUPPLIED_ANCHOR
+    assert december.published == by[("Results statement (PDF) for the quarter ended December 31, 2017", False)].published
+    assert "which NSE's attachment lacks" in december.note
+    assert len(filings) == len(COPIES) + 1  # and NSE's press release of March 2018
+
+    parsed = parse_announcement(june, "nse_indas", IN)  # the press release's P&L: no share count
+    assert parsed.values == {"revenue": [342610.0], "profit": [73400.0], "eps": [19.17]}
+    equity = parse_announcement(december, "nse_indas", IN)
+    assert equity.values == {"equity": [794780.0]} and "the maintainer's decision" in equity.series_notes["equity"]
+
+
+def test_a_press_release_with_a_later_xbrl_is_provisional(tmp_path):
+    xbrl_entry = {"kind": "xbrl", "period": "2018-09-30", "title": "Ind AS XBRL of the consolidated results for the quarter ended September 30, 2018",
+                  "published": "2018-10-15T19:08:02", "url": "x.xml", "file": "x.xml", "figures": {"eps": 20.66, "profit": 79010.0, "revenue": 368540.0, "wa_shares": 3750.0}}
+    index = nse_index_of_the_copies(tmp_path / "TCS.NS") + [xbrl_entry]
+    (tmp_path / "TCS.NS" / "x.xml").write_bytes(b"<xbrl/>")
+    filings = NseProvider(None, tmp_path)._filings(tmp_path / "TCS.NS", index, pd.Timestamp("2018-10-01"))
+    september = [f for f in filings if "September 30, 2018" in f.title and not f.supplement]
+    assert [(f.title.split(" (")[0], f.provisional, f.correction) for f in september] == [("Press release", True, False), ("Ind AS XBRL of the consolidated results for the quarter ended September 30, 2018", False, True)]
+    assert "until then those of the press release filed with NSE published" in september[1].note
+
+
+def test_press_release_profit_and_loss_of_the_later_layout():
+    page = """Consolidated Statement of Profit and Loss
+For the Quarter ended March 31, 2021, and March 31, 2022
+(In INR crore, except per share data)
+Quarter ended
+March 31, 2021
+Quarter ended
+March 31, 2022
+Revenue 43,705  50,591
+Total Expenditure  31,971  37,963
+Profit Before Taxes & Other Income 11,734  12,628
+Other income (expense), net 793  736
+Profit Before Taxes 12,527  13,364
+Profit After Taxes & Before Non-controlling interests 9,282  9,959
+         Non-controlling interests 36  33
+Net Profit 9,246  9,926
+ Earnings per share in INR 24.97  26.85"""
+    assert nse.read_press_release_results([page], pd.Period("2022Q1")) == {"revenue": 50591.0, "profit": 9926.0, "eps": 26.85}
+    with pytest.raises(nse.StatementUnreadable, match="income - expenditure"):
+        nse.read_press_release_results([page.replace("37,963", "37,936")], pd.Period("2022Q1"))
+    with pytest.raises(nse.StatementUnreadable, match="has 3 figures, not 2"):  # the "Ex Adj" and "Reported" columns of September 2020
+        nse.read_press_release_results([page.replace("Revenue 43,705  50,591", "Revenue 43,705  50,591  50,591")], pd.Period("2022Q1"))

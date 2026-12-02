@@ -434,10 +434,22 @@ def _press_release_funds(part: str, heading: re.Match, period: pd.Period) -> tup
     return values["funds"]
 
 
+# The quarter to December 2017: NSE's attachment of the results has TCS's USD IFRS press release only, without the INR Ind AS balance
+# sheet. By the maintainer's decision its equity is read from the INR press release on tcs.com (supplied, see providers/nse.SUPPLIED),
+# with the time of the results NSE published the same day; it is noted with every figure that uses it.
+EQUITY_NOT_ON_NSE = {
+    pd.Period("2017Q4"): (
+        "from TCS's INR press release on tcs.com supplied by the maintainer: NSE has only the USD IFRS press release for this quarter, so this "
+        "figure could not be checked against an exchange document, and it counts from the results NSE published the same day (the maintainer's decision)"
+    ),
+}
+
+
 def parse_press_release(pdf: bytes, period: pd.Period) -> Parsed:
     """The equity at the end of the quarter from the press release's balance sheet (INR millions)."""
     _, equity, _ = read_press_release_balance(page_texts(pdf), period)
-    return Parsed(CURRENCY, {"equity": [equity * CRORE]}, period, notes={"equity": PRESS_RELEASE_EQUITY_NOTE})
+    note = ", ".join(n for n in (PRESS_RELEASE_EQUITY_NOTE, EQUITY_NOT_ON_NSE.get(period)) if n)
+    return Parsed(CURRENCY, {"equity": [equity * CRORE]}, period, notes={"equity": note})
 
 
 # ---- The press release's Ind AS statement of profit and loss (a copy supplied by the maintainer, see providers/nse.py) -----------------

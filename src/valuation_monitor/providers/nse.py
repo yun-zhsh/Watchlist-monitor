@@ -20,6 +20,8 @@ A statement is only used when its figures pass the checks of nse_indas.read_stat
 equal the XBRL's figure for figure; a statement that cannot be read so (a scan whose character recognition misread a digit, statement
 pages that are images only) is recorded in the index as unreadable, without its file, and the quarter's figures come from the XBRL alone.
 A quarter before the first XBRL (2018Q3) keeps its statement as a record of its own (not provisional).
+Where NSE's attachment is a scan (the quarters to June 2016 - December 2020), a copy of the same document supplied by the maintainer
+is read instead, from NSE's time for the attachment (SUPPLIED below).
 
 Downloaded files are saved in data/filings/<symbol>/ and index.json there records every document checked (title, publication time,
 source link, the figures read, or why it is unreadable). Only the pages read are kept of a statement (the consolidated statement of
@@ -86,6 +88,7 @@ PRESS_RELEASE_KIND = "press release filed with NSE"  # what the provisional reco
 # the press release's statement of profit and loss likewise (a record of the press release, with the same pairing with the XBRL as a
 # statement); its balance sheet for a quarter without a readable NSE press release.
 SUPPLIED_DIR = "supplied"
+SUPPLIED_ANCHOR = "supplied-copy-not-in-this-attachment"  # the link of a supplied balance sheet NSE's attachment lacks (the quarter to December 2017)
 NSE_ARCHIVE = "https://nsearchives.nseindia.in/corporate/"
 
 
@@ -95,7 +98,7 @@ class SuppliedCopy:
     reads: str  # "statement" (the results statement), "results" (the press release's P&L), "balance" (the press release's balance sheet)
     file: str  # under src/valuation_monitor/supplied/
     nse_url: str  # NSE's attachment with the same document: publication time and link
-    nse_pages: tuple[int, ...]  # the pages in NSE's attachment (from 1) with what is read, compared with the copy by eye
+    nse_pages: tuple[int, ...]  # the pages in NSE's attachment (from 1) with what is read, compared with the copy by eye; none: not in it
 
 
 def _copies(symbol: str, rows: list[tuple[str, str, str, tuple[int, ...]]]) -> tuple[SuppliedCopy, ...]:
@@ -116,7 +119,8 @@ SUPPLIED = {
         ("2017-06-30", "statement", "TCS_13072017163639.zip", (7,)),
         ("2017-06-30", "balance", "TCS_13072017163639.zip", (17,)),
         ("2017-09-30", "statement", "TCS_12102017164004.zip", (2, 4)),
-        ("2017-12-31", "statement", "TCS_11012018172740.zip", (2,)),  # (NSE's press release of this quarter is the USD IFRS one: no INR balance sheet)
+        ("2017-12-31", "statement", "TCS_11012018172740.zip", (2,)),
+        ("2017-12-31", "balance", "TCS_11012018172740.zip", ()),  # not in NSE's attachment (only the USD IFRS press release): nse_indas.EQUITY_NOT_ON_NSE
         ("2018-06-30", "results", "SEFinancialresults_10072018170455.zip", (19,)),
         ("2018-06-30", "balance", "SEFinancialresults_10072018170455.zip", (19,)),
         ("2018-09-30", "results", "SELETTER_11102018164445.zip", (21,)),
@@ -143,6 +147,10 @@ SUPPLIED_NOTE = (
     "read from the copy of the same document on tcs.com supplied by the maintainer (src/valuation_monitor/supplied/{file}) "
     "because NSE's attachment is a scan, and used from NSE's publication time"
 )  # no "; " in a note: the saved note column joins the notes with it
+SUPPLIED_NOT_ON_NSE_NOTE = (
+    "read from TCS's press release on tcs.com supplied by the maintainer (src/valuation_monitor/supplied/{file}), which NSE's attachment "
+    "lacks, and used from the time NSE published the results (the maintainer's decision)"
+)
 
 
 def supplied_content(file: str) -> bytes:
@@ -174,7 +182,7 @@ def supplied_entries(symbol: str, index: list[dict]) -> list[dict]:
         period = pd.Period(c.period, freq="Q")
         end = nse.period_end_text(period.end_time.normalize())
         entry = {"kind": "press_release" if c.reads == "balance" else "statement", "period": c.period, "published": published[c.nse_url],
-                 "url": c.nse_url, "supplied": c.file, "page": c.nse_pages[-1], "pages": list(c.nse_pages)}
+                 "url": c.nse_url, "supplied": c.file, "page": c.nse_pages[-1] if c.nse_pages else None, "pages": list(c.nse_pages)}
         try:
             pdf = supplied_content(c.file)
             if c.reads == "balance":
@@ -350,7 +358,8 @@ class NseProvider:
 
         def filing(e: dict) -> Filing:
             if e.get("supplied"):
-                return Filing(title=e["title"], published=pd.Timestamp(e["published"]), url=e["url"], content=supplied_content(e["supplied"]), note=SUPPLIED_NOTE.format(file=e["supplied"]))
+                note = (SUPPLIED_NOTE if e.get("pages") else SUPPLIED_NOT_ON_NSE_NOTE).format(file=e["supplied"])
+                return Filing(title=e["title"], published=pd.Timestamp(e["published"]), url=e["url"], content=supplied_content(e["supplied"]), note=note)
             return Filing(title=e["title"], published=pd.Timestamp(e["published"]), url=e["url"], content=(folder / e["file"]).read_bytes(), note=e.get("note", ""))
 
         out: list[Filing] = []
@@ -376,7 +385,8 @@ class NseProvider:
             if pd.Timestamp(e["published"]) >= since:
                 p = filing(e)
                 note = "; ".join(n for n in (PRESS_RELEASE_NOTE, p.note if e.get("supplied") else "") if n)
-                out.append(replace(p, url=f"{e['url']}#page={e['page']}", supplement=True, note=note))
+                anchor = f"page={e['page']}" if e.get("page") else SUPPLIED_ANCHOR  # (its own link: the results record links to the attachment itself)
+                out.append(replace(p, url=f"{e['url']}#{anchor}", supplement=True, note=note))
         return sorted(out, key=lambda f: (f.published, f.supplement))
 
     # ---- fetching -------------------------------------------------------------------------------------------------------------------

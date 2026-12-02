@@ -14,6 +14,7 @@ from valuation_monitor.providers.advantech import AdvantechIrProvider
 from valuation_monitor.providers.cninfo import CninfoProvider
 from valuation_monitor.providers.cvm import CvmProvider
 from valuation_monitor.providers.hkex import HkexProvider
+from valuation_monitor.providers.nse import NseProvider
 from valuation_monitor.providers.samsung import SamsungIrProvider
 from valuation_monitor.providers.skhynix import SkHynixIrProvider
 from valuation_monitor.providers.sec import SecProvider
@@ -35,6 +36,7 @@ class DataLoader:
     def __init__(
         self, config: Config, prices: PriceStore, hkex: HkexProvider, sec: SecProvider, samsung: SamsungIrProvider, cninfo: CninfoProvider, earnings: EarningsStore,
         xj_storage: XjStorageProvider | None = None, advantech: AdvantechIrProvider | None = None, cvm: CvmProvider | None = None, skhynix: SkHynixIrProvider | None = None,
+        nse: NseProvider | None = None,
     ):
         self.config = config
         self.prices = prices
@@ -47,6 +49,7 @@ class DataLoader:
         self.advantech = advantech
         self.cvm = cvm
         self.skhynix = skhynix
+        self.nse = nse
 
     def load(self, stock: StockConfig) -> StockData:
         # fetch one extra year of prices and two extra years of filings so the start of the lookback window already has 4 quarters for the TTM
@@ -72,6 +75,8 @@ class DataLoader:
             filings = self.advantech.results_announcements(stock.symbol, since)
         elif stock.market == "BR":
             filings = self.cvm.results_announcements(stock.symbol, since)
+        elif stock.market == "IN":
+            filings = self.nse.results_announcements(stock.symbol, since)
         else:
             filings = self.hkex.results_announcements(stock.symbol, since)
         non_gaap = stock.eps_basis.get("pe_non_gaap", "basic") if "pe_non_gaap" in stock.metrics else None  # which Non-GAAP EPS the parser reads, if any

@@ -20,6 +20,7 @@ from valuation_monitor.providers.samsung import SamsungIrProvider
 from valuation_monitor.providers.advantech import AdvantechIrProvider
 from valuation_monitor.providers.cvm import CvmProvider
 from valuation_monitor.providers.mirror import FilingsMirror
+from valuation_monitor.providers.nse import REQUEST_INTERVAL as NSE_INTERVAL, NseProvider
 from valuation_monitor.providers.dart import DartClient
 from valuation_monitor.providers.skhynix import SkHynixIrProvider
 from valuation_monitor.providers.sec import SecProvider, SecUserAgentMissing, make_http_client
@@ -98,7 +99,8 @@ class Monitor:
         except SecUserAgentMissing:
             sec_http = None  # without a declared user, SEC is not contacted and the locally saved filings are used
         cninfo_http = HttpClient(cache_dir=cache_dir, refresh=refresh, min_interval=CNINFO_INTERVAL)
-        self._clients = [c for c in (http, sec_http, cninfo_http) if c is not None]
+        nse_http = HttpClient(cache_dir=cache_dir, refresh=refresh, min_interval=NSE_INTERVAL)
+        self._clients = [c for c in (http, sec_http, cninfo_http, nse_http) if c is not None]
         self.offline = offline
         mirror = FilingsMirror.from_env(http)  # only on the Cloud Run update job: see providers/mirror.py
         self.loader = DataLoader(
@@ -113,6 +115,7 @@ class Monitor:
             AdvantechIrProvider(http, self.data_dir / "filings"),
             CvmProvider(http, self.data_dir / "filings", mirror=mirror),
             SkHynixIrProvider(http, self.data_dir / "filings", mirror=mirror, dart=DartClient.from_env(http)),  # without DART_API_KEY: no DART lookups
+            NseProvider(nse_http, self.data_dir / "filings", mirror=mirror),
         )
 
     @property

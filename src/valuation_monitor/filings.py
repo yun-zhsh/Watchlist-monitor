@@ -49,6 +49,9 @@ from valuation_monitor.audit import DILUTED_SHARES_LABEL, Component, num, shares
 from valuation_monitor.baidu_release import parse_baidu_filing
 from valuation_monitor.ifrs import parse_ifrs_statements
 from valuation_monitor.jp_tanshin import parse_jp_tanshin
+from valuation_monitor.nse_indas import is_press_release as nse_is_press_release, parse_press_release as parse_nse_press_release
+from valuation_monitor.nse_indas import parse_press_release_results as parse_nse_press_release_results, parse_statement as parse_nse_statement
+from valuation_monitor.nse_indas import parse_xbrl as parse_nse_xbrl, title_period as nse_title_period
 from valuation_monitor.kifrs import parse_kifrs, parse_kifrs_deck
 from valuation_monitor.press_release import parse_press_release
 from valuation_monitor.release_eps import parse_adjusted_eps_release
@@ -120,7 +123,7 @@ SERIES_LABELS = {
     "equity": "Equity attributable to owners",
     "wa_shares": "Weighted average shares",
 }
-PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 7, "cn_report": 9, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 3, "infosys_ifrs": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
+PARSER_VERSIONS = {"highlights": 5, "statements": 3, "press_release": 5, "us_press_release": 9, "us_gaap_statements": 5, "ifrs_statements": 1, "sap_ifrs": 2, "kifrs_statements": 7, "cn_report": 9, "tesla_update": 1, "jp_tanshin": 1, "travelsky_statements": 1, "tifrs_statements": 2, "cvm_statements": 1, "tsmc_release": 1, "baidu_release": 1, "skhynix_statements": 3, "infosys_ifrs": 1, "nse_indas": 1}  # add 1 when the parsing rules change; saved parse results are then re-parsed automatically
 SUPPLEMENT_FORMAT = "adjusted_eps_release"  # the layout of a supplementary document (XP's press release, see release_eps.py); its parse results carry their own version
 SUPPLEMENT_PARSER_VERSION = 1  # add 1 when the rules of release_eps.py change (or those of tsmc_release.parse_slides, which reads TSMC's supplementary slides); and of infosys.parse_statements (Infosys's IFRS statements)
 SUPPLEMENT_SERIES = ("non_ifrs_eps", "equity")  # what a supplementary document may add: XP's press release its Non-GAAP EPS, TSMC's slides (until 2019) the equity
@@ -158,8 +161,9 @@ PROVISIONAL_NOTES = {
     "CN": "comes from the express report (not audited by the accounting firm, so it may differ slightly from the final report numbers); it is replaced automatically when the report is out",
     "*": "is preliminary and is replaced automatically when the official report is out",
 }
-PRELIMINARY_KINDS = {"cn_report": "express report", "skhynix_statements": "earnings presentation", "kifrs_statements": "earnings call presentation"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
+PRELIMINARY_KINDS = {"cn_report": "express report", "skhynix_statements": "earnings presentation", "kifrs_statements": "earnings call presentation", "nse_indas": "results statement or press release"}  # layouts whose corrections can be the exact figures after a provisional filing: what that filing is called ("first published as X (express report)")
 PROVISIONAL_FORMAT_NOTES = {  # a layout whose preliminary data differs from that of the other stocks of its market; used instead of PROVISIONAL_NOTES
+    "nse_indas": "comes from the results statement filed with NSE (PDF) or from the press release of the results (its statement of profit and loss); it is replaced automatically by the figures of the Ind AS XBRL of the same results, from the time NSE published the XBRL",
     "skhynix_statements": "comes from the earnings presentation (before the auditors' review; revenue, net profit and equity in KRW billions, net profit and equity including non-controlling interests); it is replaced automatically by the figures of the English report, from the time the Korean statements are filed on DART",
 }
 
@@ -394,7 +398,7 @@ def parse_statements(pages: Pages) -> tuple[str, dict[str, list[float]]]:
 
 
 FORMATS = {"highlights": parse_highlights, "statements": parse_statements, "travelsky_statements": parse_travelsky_statements}  # HKEX PDF announcements; travelsky_statements also returns series notes
-FILING_FORMATS = {*FORMATS, "press_release", "us_press_release", "us_gaap_statements", "ifrs_statements", "sap_ifrs", "kifrs_statements", "cn_report", "tesla_update", "jp_tanshin", "tifrs_statements", "cvm_statements", "tsmc_release", "baidu_release", "skhynix_statements", "infosys_ifrs"}  # plus US HTML press releases (6-K of JD; 8-K of US companies), IFRS statements (6-K of XP and SAP), Samsung English financial statements, A-share reports and Tesla's Update decks; Advantech's Taiwan-IFRS statements; the statements Brazilian companies deliver to CVM (TOTVS); TSMC's earnings releases and slides; Infosys's IFRS USD press releases and statements
+FILING_FORMATS = {*FORMATS, "press_release", "us_press_release", "us_gaap_statements", "ifrs_statements", "sap_ifrs", "kifrs_statements", "cn_report", "tesla_update", "jp_tanshin", "tifrs_statements", "cvm_statements", "tsmc_release", "baidu_release", "skhynix_statements", "infosys_ifrs", "nse_indas"}  # plus US HTML press releases (6-K of JD; 8-K of US companies), IFRS statements (6-K of XP and SAP), Samsung English financial statements, A-share reports and Tesla's Update decks; Advantech's Taiwan-IFRS statements; the statements Brazilian companies deliver to CVM (TOTVS); TSMC's earnings releases and slides; Infosys's IFRS USD press releases and statements
 
 
 def previous_title(title: str) -> str:
@@ -434,6 +438,12 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
             parsed.period, filing.published, filing.url, parsed.currency, True, values, market.key, note=filing.note or INFOSYS_STATEMENTS_NOTE,
             supplement=True, series_notes=dict(parsed.notes or {}),
         )
+    if filing.supplement and fmt == "nse_indas":  # TCS's press release: only the equity at the end of its quarter (its Ind AS balance sheet)
+        parsed = parse_nse_press_release(filing.content, nse_title_period(filing.title))
+        return Announcement(
+            parsed.period, filing.published, filing.url, parsed.currency, True, parsed.values, market.key, note=filing.note,
+            supplement=True, series_notes=dict(parsed.notes or {}),
+        )
     if filing.supplement:  # a supplementary document whatever the layout of the main filings: only its Non-GAAP EPS is read
         parsed = parse_adjusted_eps_release(filing.content)
         return Announcement(parsed.period, filing.published, filing.url, parsed.currency, True, parsed.values, market.key, note=filing.note, supplement=True)
@@ -460,6 +470,17 @@ def parse_announcement(filing: Filing, fmt: str = "highlights", market: Market =
             parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
             filing.provisional, "" if parsed.quarterly else "full year", note=filing.note, series_notes=dict(parsed.notes or {}),
             correction=filing.correction,
+        )
+    if fmt == "nse_indas":  # India: the results statement filed with NSE (PDF), the Ind AS XBRL of the same results, or the press release (its P&L)
+        if filing.content.lstrip()[:1] == b"<":
+            parsed = parse_nse_xbrl(filing.content)
+        elif nse_is_press_release(filing.title):
+            parsed = parse_nse_press_release_results(filing.content, nse_title_period(filing.title))
+        else:
+            parsed = parse_nse_statement(filing.content, nse_title_period(filing.title))
+        return Announcement(
+            parsed.period, filing.published, filing.url, parsed.currency, parsed.quarterly, parsed.values, market.key,
+            filing.provisional, "", PERIOD_END_SHARES, filing.note, correction=filing.correction,
         )
     if fmt == "cvm_statements":  # Brazil: ITR (single quarters) and DFP (the year) delivered to CVM, or a later version of one
         parsed = parse_cvm_statements(filing.content)

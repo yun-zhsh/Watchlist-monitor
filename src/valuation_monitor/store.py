@@ -240,7 +240,7 @@ def as_saved(announcement: Announcement, parser_version: int, market: Market) ->
     return stored
 
 
-REPARSE_WHEN_TIME_CHANGES = {"skhynix_statements", "kifrs_statements", "cn_report"}  # layouts whose saved parse results are redone when the provider gives a filing another publication time, status or note (SK Hynix: call times listed later; SK Hynix and Samsung: a DART filing time looked up later; A-shares: an express report saved after its report was parsed, which makes the report a correction of it)
+REPARSE_WHEN_TIME_CHANGES = {"skhynix_statements", "kifrs_statements", "cn_report", "nse_indas"}  # layouts whose saved parse results are redone when the provider gives a filing another publication time, status or note (SK Hynix: call times listed later; SK Hynix and Samsung: a DART filing time looked up later; A-shares: an express report saved after its report was parsed, which makes the report a correction of it; India: a results statement that becomes provisional when its XBRL is saved)
 
 
 class EarningsStore:

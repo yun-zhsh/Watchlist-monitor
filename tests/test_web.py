@@ -256,3 +256,58 @@ def test_export_without_github_repository_still_publishes_the_order(monitor, tmp
     out = tmp_path / "site"
     export_site(monitor, out)
     assert (out / "home-order.json").read_text(encoding="utf-8").startswith('{\n  "order": [\n    "0700.HK"')
+
+
+@pytest.fixture
+def one_stock_fails(monitor):
+    """A second stock whose data fails to load (as 005930.KS on 2026-12-02, when its new statements could not be parsed)."""
+    from valuation_monitor.config import parse_config
+
+    monitor.config = parse_config({"stocks": [{"symbol": "0700.HK", "name": "Tencent Holdings", "metrics": ["pe", "pe_non_ifrs"]},
+                                              {"symbol": "0285.HK", "name": "BYD Electronic", "metrics": ["pe"]}]})
+    loaded = monitor.loader.load
+
+    def load(stock):
+        if stock.symbol == "0285.HK":
+            raise ValueError("Not found in the statements: Profit attributable to owners of the parent")
+        return loaded(stock)
+
+    monitor.loader.load = load
+    return monitor
+
+
+def test_a_stock_whose_data_fails_to_load_is_exported_without_its_downloads(one_stock_fails, tmp_path, capsys):
+    """Its page shows the error and offers no downloads, so those are 404 instead of 500 and left out; everything else is exported."""
+    from valuation_monitor.web import create_app
+
+    client = create_app(one_stock_fails).test_client()
+    for name in ("prices.csv", "eps.csv", "ttm.csv", "valuation.csv", "raw.zip"):
+        assert client.get(f"/stock/0285.HK/download/{name}").status_code == 404
+        assert client.get(f"/stock/0700.HK/download/{name}").status_code == 200
+    page = client.get("/stock/0285.HK/").get_data(as_text=True)
+    assert "Failed to load data: Not found in the statements" in page and "/download/" not in page
+
+    out = tmp_path / "site"
+    result = export_site(one_stock_fails, out, base_path="/x")
+    assert result.failed == {"0285.HK": "Failed to load data: Not found in the statements: Profit attributable to owners of the parent"}
+    assert "ERROR BYD Electronic (0285.HK): Failed to load data: Not found in the statements" in capsys.readouterr().err
+    assert "Failed to load data" in (out / "stock" / "0285.HK" / "index.html").read_text(encoding="utf-8")
+    assert not (out / "stock" / "0285.HK" / "download").exists()
+    assert sorted(p.name for p in (out / "stock" / "0700.HK" / "download").iterdir()) == ["eps.csv", "prices.csv", "raw.zip", "ttm.csv", "valuation.csv"]
+    assert "0285.HK" in (out / "index.html").read_text(encoding="utf-8") and (out / "home-order.json").exists()
+    assert out / "stock" / "0700.HK" / "download" / "valuation.csv" in result.written
+
+
+@pytest.mark.parametrize("fails, code", [(False, 0), (True, 3)])
+def test_the_export_exits_with_3_when_the_data_of_a_stock_failed_to_load(one_stock_fails, tmp_path, monkeypatch, capsys, fails, code):
+    """The workflows publish on exit code 3 and fail the run at the end; any other error still stops them."""
+    import valuation_monitor.web as web
+
+    if not fails:
+        one_stock_fails.config.stocks.pop()
+    monkeypatch.setattr(web, "load_config", lambda path: one_stock_fails.config)
+    monkeypatch.setattr(web, "Monitor", lambda *args, **kwargs: one_stock_fails)
+    assert web.export_main(["--out", str(tmp_path / "site"), "--offline"]) == code == (web.EXIT_LOAD_FAILED if fails else 0)
+    printed, err = capsys.readouterr()
+    assert "Exported" in printed and (tmp_path / "site" / "index.html").exists()
+    assert ("ERROR: the data of 1 stock(s) failed to load (0285.HK)" in err) == fails

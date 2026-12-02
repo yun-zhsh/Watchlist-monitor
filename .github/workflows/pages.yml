@@ -39,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       stale: ${{ steps.freshness.outputs.stale }} # "true" when a price or FX series has stopped updating (see the check below)
+      load_failed: ${{ steps.export.outputs.load_failed }} # "true" when the data of a stock failed to load (see the export step)
     env:
       TZ: Asia/Hong_Kong # the update time shown on the pages is in Hong Kong time
     steps:
@@ -53,13 +54,23 @@ jobs:
       - name: Install
         run: pip install -e .
 
+      # Exit code 3: the site was exported, but the data of a stock failed to load (its page shows the error). The data of the other
+      # stocks is still committed and the site published; the run is failed at the end of the deploy job, like stale data.
       - name: Update data and export the site
+        id: export
         env:
           # Accessing SEC EDGAR requires identifying yourself: "program-name contact-email", set in the repository Secrets
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           # The OpenDART API key: when the Korean statements of SK Hynix were filed on DART (src/valuation_monitor/providers/dart.py); without it the update still runs
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
-        run: valuation-monitor-export --out _site --base-path "/${{ github.event.repository.name }}"
+        run: |
+          status=0
+          valuation-monitor-export --out _site --base-path "/${{ github.event.repository.name }}" || status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "load_failed=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
 
       - name: Check the size of the database
         run: |
@@ -111,4 +122,10 @@ jobs:
         if: needs.build.outputs.stale == 'true'
         run: |
           echo "::error::A price or FX series has not been updated for too long (see 'Check that the data is fresh' in the build job). The site was published anyway."
+          exit 1
+
+      - name: Fail the run if a stock's data failed to load
+        if: ${{ !cancelled() && needs.build.outputs.load_failed == 'true' }} # also after a failed stale check, so that both are reported
+        run: |
+          echo "::error::The data of a stock failed to load (see the ERROR lines of 'Update data and export the site' in the build job). The data of the other stocks was committed and the site was published anyway; that stock's page shows the error."
           exit 1

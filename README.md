@@ -236,7 +236,7 @@ Notes:
 - Before first use, set Source to "GitHub Actions" in repository Settings -> Pages.
 - The repository is public, so anyone can open the site.
 - If a public repository has no activity for 60 days, GitHub disables scheduled workflows automatically; re-enable them on the Actions page.
-- You can also export the static site locally: `.venv/bin/valuation-monitor-export --out site`.
+- You can also export the static site locally: `.venv/bin/valuation-monitor-export --out site`. It exits with code 3 when the site was exported but the data of a stock failed to load (that stock's page shows the error and its downloads are left out; see [docs/operations.md](docs/operations.md), section 2a).
 - Saving a new home page order runs a second workflow, "Save the home page order" (`home-order.yml`), which commits `config.yaml` and republishes the site without tests and without updating the data (see "Home page order"). `--offline` exports from the saved data only, as that workflow does.
 
 ### Running on Google Cloud (dynamic page, only you can open it)

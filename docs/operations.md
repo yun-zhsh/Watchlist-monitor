@@ -50,6 +50,20 @@ the source in a browser (Yahoo Finance's chart for that symbol, for example) to 
 caught by this check; the GitHub side runs independently and would still fail, and the "no successful execution for 12 hours"
 alert of section 3 covers it.
 
+## 2a. A stock whose data fails to load (in place)
+
+**The failure it catches:** one stock whose saved data cannot be loaded, for example a new filing the parser cannot read (005930.KS on
+2026-12-02: its 3Q 2026 statements said "Profit (loss) attributable to", and the export stopped at HTTP 500, so no stock's data was
+committed or published until a fix was merged).
+
+**What happens now:** that stock's page shows the error (`Failed to load data: ...`) and offers no downloads; its download routes answer
+404 and `valuation-monitor-export` leaves them out, prints an `ERROR <name> (<symbol>): ...` line, exports everything else and exits
+with code **3** (any other non-zero code: the site could not be exported). In `pages.yml` the export step records exit code 3 as the
+output `load_failed`, the data of the other stocks is committed and the site published, and the last step of the deploy job, "Fail the
+run if a stock's data failed to load", fails the run (the email), like stale data. `home-order.yml` does the same after its offline
+export. `valuation-monitor-update` (the Cloud Run job) already uploads what was updated and exits with a failure. Tests:
+`tests/test_web.py`, `tests/test_workflows.py`.
+
 ## 3. Alerts when the Cloud Run job fails (set up on the project and tested; the second alert is not drilled yet)
 
 Two email alerts from Cloud Monitoring, defined in `ops/alerts/` and created by `scripts/setup-alerts.sh`:
@@ -133,6 +147,7 @@ Things that are configured or tested only in part. Tick one off by doing it and 
 | What | Why it is open | How |
 | --- | --- | --- |
 | Fire the **data freshness failure** in the real GitHub workflow | Only the case "data is fresh" has run there (the failure step was skipped, as it should). That a stale series still publishes the site, then turns the run red and sends the email, is tested in `tests/test_workflows.py` and `tests/test_freshness.py` but has not happened for real. | Commit a throwaway change on `main` that sets every limit in `config.yaml` `freshness.max_price_age_days` to `0` (a stock whose newest day is yesterday is then stale), let the workflow run (or start it by hand), and check three things: the site is still updated, the run ends red at "Fail the run if the data is stale", and GitHub sends the failure email. **Then revert the commit at once**: until then every scheduled run is red. |
+| Fire the **failed load** of a stock in the real GitHub workflow | Exit code 3 and the failing step are tested (`tests/test_web.py`, `tests/test_workflows.py`) but have not run for real. | Wait for a real case, or on a throwaway branch run the workflow with a stock whose data cannot load; check that the data of the others is committed, the site is published, and the run ends red at "Fail the run if a stock's data failed to load". |
 | Fire the **silent job** alert (no successful update for 12 hours) | Created, never fired: it needs 12 hours without a success. | `gcloud scheduler jobs pause valuation-update-every-4h --location=$REGION`, wait for the email (about 12 hours), then `gcloud scheduler jobs resume valuation-update-every-4h --location=$REGION`. Do it on a day when nothing depends on fresh data. |
 | Redeploy the MCP service with the `get_history` change | The deployed revision still returns only the minimum and maximum values, without their dates. | `scripts/deploy-cloud.sh mcp` in Cloud Shell after the change is merged. |
 | Try the **limits of the public MCP service** for real | The per-address limit (429 after 60 requests in a minute) was hit only against a local server, and that the service account cannot write the bucket was not tried on the real one. | From Cloud Shell: send 65 `tools/list` requests in a minute with `curl` and expect 429s; then try `gcloud storage cp` of a small file to the bucket with the account's credentials (`--impersonate-service-account=valuation-mcp@PROJECT_ID.iam.gserviceaccount.com`) and expect a permission error. |

@@ -27,6 +27,9 @@ TITLE_RE = re.compile(r"(?P<q>[1-4])Q (?P<year>20\d\d)")
 PERIOD_END = {1: "March 31", 2: "June 30", 3: "September 30", 4: "December 31"}
 REVENUE_RE = re.compile(rf"\bRevenue(?: [\d, ]{{1,8}}?)? (?P<a>{AMT}) (?P<b>{AMT})")
 PROFIT_RE = re.compile(rf"Profit attributable to:? (?:owners of the (?:parent(?: company)?|Company)\s+)?(?P<a>{AMT}) (?P<b>{AMT})", re.I)
+# when the non-controlling interests have a loss the row is "Profit (loss) attributable to:" (3Q 2026); read only when the label above is not found,
+# so the quarters that have both labels (1Q 2019) parse as before
+PROFIT_LOSS_RE = re.compile(rf"Profit \(loss\) attributable to:? (?:owners of the (?:parent(?: company)?|Company)\s+)?(?P<a>{AMT}) (?P<b>{AMT})", re.I)
 EPS_RE = re.compile(rf"Earnings per share.{{0,200}}?- Basic (?P<a>{EPS_AMT}) (?P<b>{EPS_AMT})", re.I)
 TOTAL_EQUITY_RE = re.compile(rf"Total equity (?P<a>{AMT}) (?P<b>{AMT})")
 NCI_RE = re.compile(rf"Non-controlling interests(?: \d{{1,2}})? (?P<a>{AMT}) (?P<b>{AMT})", re.I)
@@ -65,6 +68,12 @@ def pair(regex: re.Pattern, text: str, name: str) -> list[float]:
 SHARE_ROW = r"Weighted-average number of {kind} shares outstanding(?: \(in thousands\))? (?P<n>(?:[\d,]+ ){{1,4}})"
 COMMON_SHARES_RE = re.compile(SHARE_ROW.format(kind="(?:ordinary|common)"))
 PREFERRED_SHARES_RE = re.compile(SHARE_ROW.format(kind="(?:preferred|preference)"))
+
+
+def owners_profit(income: str) -> list[float]:
+    """Profit attributable to owners of the parent: this period, same period last year."""
+    regex = PROFIT_RE if PROFIT_RE.search(income) else PROFIT_LOSS_RE
+    return pair(regex, income, "Profit attributable to owners of the parent")
 
 
 def eps_note_pages(note: bytes) -> bytes | None:
@@ -131,7 +140,7 @@ def parse_kifrs(title: str, soi: bytes, bs: bytes, note: bytes | None = None) ->
     total, nci = pair(TOTAL_EQUITY_RE, balance, "Total equity"), pair(NCI_RE, balance, "Non-controlling interests")
     values = {
         "revenue": pair(REVENUE_RE, income, "Revenue"),
-        "profit": pair(PROFIT_RE, income, "Profit attributable to owners of the parent"),
+        "profit": owners_profit(income),
         "eps": pair(EPS_RE, income, "Basic EPS"),
         "equity": [t - n for t, n in zip(total, nci)],
     }
@@ -302,7 +311,7 @@ def statement_figures(title: str, soi: bytes, note: bytes | None) -> dict[str, f
     """This period's attributable net profit, total net profit (millions of KRW), basic EPS and weighted average shares (millions; implied by
     profit / EPS when the note is missing) of a set of statements; the full year for a fourth quarter."""
     income = read_text(soi)
-    profit, eps = pair(PROFIT_RE, income, "Profit attributable to owners of the parent")[0], pair(EPS_RE, income, "Basic EPS")[0]
+    profit, eps = owners_profit(income)[0], pair(EPS_RE, income, "Basic EPS")[0]
     shares = None
     if note is not None and (raw := parse_weighted_shares(note)):
         shares = (scale_to_millions(raw, profit / eps) or [None])[0]

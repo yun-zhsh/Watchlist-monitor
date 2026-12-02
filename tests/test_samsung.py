@@ -553,3 +553,46 @@ def test_a_2018_deck_is_read_with_the_statements_of_the_earlier_quarters(tmp_pat
     p.results_announcements("005930.KS", SINCE)
     index = json.loads((tmp_path / "005930.KS" / "index.json").read_text(encoding="utf-8"))
     assert next(e for e in index if e["kind"] == "deck")["files"] == {"deck": "2018Q4_2018_4Q_conference_eng.pdf"}  # read again and saved
+
+
+# The income statement of 3Q 2026 (the text as extracted from its PDF): the non-controlling interests had a loss in the quarter, so the row is
+# "Profit (loss) attributable to:" instead of "Profit attributable to:"
+SOI_3Q26 = (
+    "INTERIM CONSOLIDATED STATEMENTS OF PROFIT OR LOSS (In millions of Korean won and in thousands of US dollars (Note 2.3)) "
+    "For the three-month periods ended September 30, For the nine-month periods ended September 30, Notes 2026 2025 2026 2025 2026 2025 2026 2025 "
+    "KRW KRW USD USD KRW KRW USD USD Revenue 27 195,253,209 86,061,747 133,567,220 58,872,417 500,626,123 239,768,567 342,464,228 164,018,922 "
+    "Profit for the period 75,136,138 12,225,747 51,398,515 8,363,290 193,985,871 25,565,060 132,700,270 17,488,338 "
+    "Profit (loss) attributable to: Owners of the parent company 75,208,134 12,006,461 51,447,766 8,213,282 193,578,792 24,968,902 132,421,798 17,080,523 "
+    "Non-controlling interests (71,996) 219,286 (49,251) 150,008 407,079 596,158 278,472 407,815 "
+    "Earnings per share (in Korean won and in US dollars) 23 - Basic 11,462 1,802 7.84 1.23 29,381 3,724 20.10 2.55 "
+    "- Diluted 11,260 1,801 7.70 1.23 29,012 3,723 19.85 2.55"
+)
+BS_3Q26 = "Total equity 614,111,577 436,320,337 Non-controlling interests 8,667,593 12,007,082"
+# 1Q 2019 has both labels: the owners' row is "Profit attributable to", the row after it "Profit (loss) attributable to non-controlling interests"
+SOI_1Q19_EXCERPT = (
+    "Profit for the period 5,043,585 11,688,544 4,485,579 10,395,361 Profit attributable to owners of the parent 5,107,490 11,611,833 4,542,414 "
+    "10,327,137 Profit (loss) attributable to non-controlling interests (63,905) 76,711 (56,835) 68,224"
+)
+
+
+def test_profit_attributable_to_owners_when_the_non_controlling_interests_have_a_loss(monkeypatch):
+    """3Q 2026: "Profit (loss) attributable to: Owners of the parent company": the scheduled run of 2026-12-02 failed on it."""
+    assert kifrs.owners_profit(SOI_3Q26) == [75208134, 12006461]
+    monkeypatch.setattr(kifrs, "read_text", lambda pdf: pdf.decode())
+    p = parse_kifrs("Samsung Electronics 3Q 2026", SOI_3Q26.encode(), BS_3Q26.encode())
+    assert p.period == pd.Period("2026Q3") and p.quarterly
+    assert p.values == {"revenue": [195253209, 86061747], "profit": [75208134, 12006461], "eps": [11462, 1802], "equity": [605443984, 424313255]}
+    figures = kifrs.statement_figures("3Q 2026", SOI_3Q26.encode(), None)  # the same row where a 2018 deck's estimate reads earlier statements
+    assert figures["profit"] == 75208134 and figures["total"] == 75136138 and figures["eps"] == 11462
+
+
+def test_the_owners_row_is_read_before_a_profit_or_loss_row_of_the_non_controlling_interests():
+    assert kifrs.owners_profit(SOI_1Q19_EXCERPT) == [5107490, 11611833]
+    with pytest.raises(ValueError, match="Not found in the statements: Profit attributable to owners of the parent"):
+        kifrs.owners_profit("Profit (loss) attributable to non-controlling interests (63,905) 76,711")  # never the non-controlling interests' row
+
+
+@pytest.mark.skipif(not (FOLDER / "2026Q3_2026_con_quarter03_soi.pdf").exists(), reason="the 3Q 2026 statements are saved by the first scheduled update")
+def test_the_saved_3q26_statements_parse():
+    p = parsed(2026, 3)
+    assert p.values["profit"] == [75208134, 12006461] and p.values["eps"] == [11462, 1802] and p.values["equity"] == [605443984, 424313255]

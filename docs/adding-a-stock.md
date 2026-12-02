@@ -72,7 +72,8 @@ the rule says (usually README's ["What it tracks"](../README.md#what-it-tracks) 
   annotated as an estimate wherever the calculation is shown, and replaced by the exact document from its own time ("first published as
   X"). Each layout keeps its estimate rule in one place, with tests of the values, the notes and the replacement: Samsung's 2018
   presentations have no attributable net profit and no EPS (`kifrs.estimate_from_net_profit`: the deck's net profit x the previous
-  quarter's owners' share, over the previous quarter's shares); SK Hynix's 2022 Q4 presentation has no equity
+  quarter's owners' share, over the previous quarter's shares), and every Samsung presentation gives the total equity only (the owners'
+  equity is the total x the previous quarter's owners' share, `kifrs.EQUITY_ESTIMATE_NOTE`); SK Hynix's 2022 Q4 presentation has no equity
   (`skhynix.estimate_equity`: the previous quarter's equity + net profit + dividends paid + share repurchases of its statement of
   cash flows). A new estimate rule is a maintainer decision; measure it against the exact figures first.
 

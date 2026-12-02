@@ -17,6 +17,7 @@ import threading
 import time
 import webbrowser
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -193,6 +194,7 @@ def create_app(
                     refresh(offline=cached_load_offline)
 
     app.config["refresh"] = refresh
+    app.config["reports"] = state  # the reports of the data shown (export_site leaves out the downloads of a stock whose data failed to load)
 
     @app.before_request
     def status_of_the_update() -> None:
@@ -281,7 +283,10 @@ def create_app(
         if symbol not in {s.symbol for s in monitor.config.stocks} or name not in downloads.FILES:
             abort(404)
         ensure_state()
-        content = downloads.build(monitor, symbol, name, state.get(symbol))
+        report = state.get(symbol)
+        if report is None or report.data is None:  # its data failed to load: the page shows the error and offers no downloads
+            abort(404)
+        content = downloads.build(monitor, symbol, name, report)
         return send_file(io.BytesIO(content), as_attachment=True, download_name=downloads.download_name(symbol, name))
 
     return app
@@ -343,27 +348,45 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def export_site(monitor: Monitor, out: str | Path, base_path: str = "", offline: bool = False) -> list[Path]:
+EXIT_LOAD_FAILED = 3  # valuation-monitor-export: the site was exported, but the data of a stock failed to load (its page shows the error)
+
+
+@dataclass
+class ExportResult:
+    written: list[Path] = field(default_factory=list)
+    failed: dict[str, str] = field(default_factory=dict)  # symbol -> the error of a stock whose data failed to load
+
+
+def export_site(monitor: Monitor, out: str | Path, base_path: str = "", offline: bool = False) -> ExportResult:
     """Export all pages and downloads as a static site. base_path is the sub-path the site lives under (e.g. /repo-name on GitHub Pages).
 
     offline: use the saved data only, without fetching (the workflow that only republishes after a new home page order).
     The site also gets home-order.json, the order and hidden stocks of the config, which every home page fetches (see home_order.py).
+    One stock whose data fails to load does not stop the others: its page shows the error, its downloads are left out (the page does not
+    offer them), an ERROR line says so, and the result lists it in `failed`.
     """
     out = Path(out)
     app = create_app(monitor, static_site=True)
     app.config["refresh"](offline=offline)
     client = app.test_client()
     base_url = f"http://localhost{base_path.rstrip('/')}/"
+    reports: dict[str, StockReport] = app.config["reports"]
+    result = ExportResult()
 
     pages = {"/": "index.html"}
     for stock in monitor.config.stocks:
         pages[f"/stock/{stock.symbol}/"] = f"stock/{stock.symbol}/index.html"
+        report = reports.get(stock.symbol)
+        if report is None or report.data is None:
+            result.failed[stock.symbol] = report.error if report is not None and report.error else "no data"
+            print(f"ERROR {stock.name} ({stock.symbol}): {result.failed[stock.symbol]}; the site is exported without its downloads", file=sys.stderr)
+            continue
         for name in downloads.FILES:
             pages[f"/stock/{stock.symbol}/download/{name}"] = f"stock/{stock.symbol}/download/{name}"
 
     if out.exists():
         shutil.rmtree(out)
-    written = []
+    written = result.written
     for url, rel in pages.items():
         resp = client.get(url, base_url=base_url)
         if resp.status_code != 200:
@@ -377,13 +400,17 @@ def export_site(monitor: Monitor, out: str | Path, base_path: str = "", offline:
     order_file.write_text(json.dumps(home_order.payload(monitor.config), indent=2) + "\n", encoding="utf-8")
     written.append(order_file)
     (out / ".nojekyll").touch()  # make GitHub Pages publish as is, without Jekyll processing
-    return written
+    return result
 
 
 def export_main(argv: list[str] | None = None) -> int:
     from valuation_monitor.cli import add_common_args
 
-    parser = argparse.ArgumentParser(prog="valuation-monitor-export", description="Update the data and export a static website")
+    parser = argparse.ArgumentParser(
+        prog="valuation-monitor-export", description="Update the data and export a static website",
+        epilog=f"Exit code 0: exported; {EXIT_LOAD_FAILED}: exported, but the data of a stock failed to load (its page shows the error, its downloads "
+               "are left out); any other: the site could not be exported.",
+    )
     add_common_args(parser)
     parser.add_argument("--out", default="site", help="Output directory (default: site; it is emptied first)")
     parser.add_argument("--base-path", default="", help="Sub-path the site is served from, e.g. /repository-name for a GitHub Pages project site")
@@ -391,6 +418,10 @@ def export_main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     monitor = Monitor(load_config(args.config), args.data_dir, args.cache_dir, args.refresh, db_path=args.db, offline=args.offline)
-    written = export_site(monitor, args.out, args.base_path, offline=args.offline)
-    print(f"Exported {len(written)} files to {args.out}/")
+    result = export_site(monitor, args.out, args.base_path, offline=args.offline)
+    print(f"Exported {len(result.written)} files to {args.out}/")
+    if result.failed:
+        print(f"ERROR: the data of {len(result.failed)} stock(s) failed to load ({', '.join(result.failed)}); the site was exported without their "
+              f"downloads (exit code {EXIT_LOAD_FAILED})", file=sys.stderr)
+        return EXIT_LOAD_FAILED
     return 0

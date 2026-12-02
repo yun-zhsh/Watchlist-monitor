@@ -84,8 +84,31 @@ def test_stale_data_still_publishes_but_fails_the_run_at_the_end():
     check = next(step for step in pages["jobs"]["build"]["steps"] if step.get("name") == "Check that the data is fresh")
     assert "valuation-monitor-check" in check["run"] and "continue-on-error" not in check  # a stale series must not stop the publication...
     assert pages["jobs"]["build"]["outputs"]["stale"] == "${{ steps.freshness.outputs.stale }}"
-    last = pages["jobs"]["deploy"]["steps"][-1]  # ...but after it has happened, the run fails
-    assert last["name"] == "Fail the run if the data is stale" and last["if"] == "needs.build.outputs.stale == 'true'" and "exit 1" in last["run"]
+    steps = pages["jobs"]["deploy"]["steps"]
+    names = [step.get("name", step.get("uses", "")) for step in steps]
+    stale = steps[names.index("Fail the run if the data is stale")]  # ...but after it has happened, the run fails
+    assert names.index("actions/deploy-pages@v4") < names.index("Fail the run if the data is stale")
+    assert stale["if"] == "needs.build.outputs.stale == 'true'" and "exit 1" in stale["run"]
+
+
+def test_a_stock_whose_data_fails_to_load_still_publishes_but_fails_the_run_at_the_end():
+    """valuation-monitor-export exits with 3 when it exported the site but the data of a stock failed to load: the data of the others is
+    committed and the site published, and the run fails after the deployment (also when the stale check failed before it)."""
+    pages = load("pages.yml")
+    build = pages["jobs"]["build"]
+    export = next(step for step in build["steps"] if step.get("name") == "Update data and export the site")
+    assert export["id"] == "export" and "|| status=$?" in export["run"] and '"$status" -eq 3' in export["run"] and 'exit "$status"' in export["run"]
+    assert 'echo "load_failed=true" >> "$GITHUB_OUTPUT"' in export["run"] and "continue-on-error" not in export
+    assert build["outputs"]["load_failed"] == "${{ steps.export.outputs.load_failed }}"
+    names = [step.get("name", step.get("uses", "")) for step in build["steps"]]
+    assert names.index("Update data and export the site") < names.index("Commit the updated data") < names.index("actions/upload-pages-artifact@v3")
+    last = pages["jobs"]["deploy"]["steps"][-1]
+    assert last["name"] == "Fail the run if a stock's data failed to load" and "exit 1" in last["run"]
+    assert last["if"] == "${{ !cancelled() && needs.build.outputs.load_failed == 'true' }}"
+    order = load("home-order.yml")["jobs"]["publish"]["steps"]
+    export = next(step for step in order if step.get("name") == "Export the site from the saved data")
+    assert export["id"] == "export" and '"$status" -eq 3' in export["run"] and 'exit "$status"' in export["run"]
+    assert order[-1]["name"] == "Fail the run if a stock's data failed to load" and order[-1]["if"] == "steps.export.outputs.load_failed == 'true'"
 
 
 def test_the_home_page_order_workflow_only_rewrites_config_and_republishes():
@@ -110,4 +133,4 @@ def test_the_home_page_order_workflow_only_rewrites_config_and_republishes():
     runs = " ".join(step.get("run", "") for step in publish["steps"])
     assert "valuation-monitor-export --offline" in runs and "pytest" not in runs and "git push" not in runs
     assert "SEC_USER_AGENT" not in str(workflow) and "ci.yml" not in str(workflow)
-    assert [step.get("uses") for step in publish["steps"]][-2:] == ["actions/upload-pages-artifact@v3", "actions/deploy-pages@v4"]
+    assert [step.get("uses") for step in publish["steps"]][-3:-1] == ["actions/upload-pages-artifact@v3", "actions/deploy-pages@v4"]  # then the check of a failed load

@@ -255,3 +255,23 @@ def test_advantech_publication_note_reaches_the_page_the_downloads_and_the_mcp_s
 
     reopened = open_service(str(ROOT / "config.yaml"), str(ROOT / "data"), db_path=str(copy))  # the MCP server on the database the update wrote
     mcp_shows_the_note(reopened)
+
+
+@pytest.mark.skipif(not (ROOT / "data" / "filings" / "005930.KS" / "2026Q3_2026_3Q_conference_eng.pdf").exists(), reason="no saved Samsung 3Q 2026 deck")
+def test_samsungs_equity_from_its_earnings_presentation_is_noted_as_an_estimate_until_the_statements(real_service):
+    """The presentations give the total equity only: the owners' equity is estimated (kifrs.EQUITY_ESTIMATE_NOTE), noted in the PB calculation
+    of the MCP answer, the per-share formulas (stock page, ttm.csv) and the sources, and replaced by the statements from their DART filing time."""
+    from valuation_monitor.audit import explain
+    from valuation_monitor.kifrs import EQUITY_ESTIMATE_NOTE
+
+    before = real_service.valuation("005930.KS", "pb", 5, "2026-11-16")
+    assert any(EQUITY_ESTIMATE_NOTE in line and "599,010,902" in line for line in before["calculation"]["per_share_value"])
+    equity = [c for c in before["sources"]["components"] if c["item"].startswith("Equity attributable to owners")]
+    assert [(c["value"], c.get("note")) for c in equity] == [(599010902.0, EQUITY_ESTIMATE_NOTE)]
+    earnings = real_service._load(next(s for s in real_service.config.stocks if s.symbol == "005930.KS")).data.earnings
+    detail = next(d for d in earnings.ttm_detail if str(d["published"]) == "2026-10-29 10:00")
+    assert detail["equity_note"] == EQUITY_ESTIMATE_NOTE and any(EQUITY_ESTIMATE_NOTE in x for x in explain("book_value_per_share", detail))
+    after = real_service.valuation("005930.KS", "pb", 5, "2026-11-17")
+    assert EQUITY_ESTIMATE_NOTE not in str(after) and "605,443,984" in " ".join(after["calculation"]["per_share_value"])
+    equity = [c for c in after["sources"]["components"] if c["item"].startswith("Equity attributable to owners")]
+    assert [(c["value"], c["note"]) for c in equity] == [(605443984.0, "from the report published 2026-11-16 16:20; first published as 599,010,902 (earnings call presentation)")]

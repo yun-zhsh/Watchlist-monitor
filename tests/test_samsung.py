@@ -117,13 +117,27 @@ def test_every_saved_statement_parses():
         assert {"revenue", "profit", "eps", "equity"} <= p.values.keys()
 
 
+# Quarters whose owners' equity estimated from the deck (total equity x the previous quarter's owners' share) is more than 0.5% from the
+# statements, with the evidence (the decks do not disclose the non-controlling interests):
+KNOWN_EQUITY_ESTIMATE_DEVIATIONS = {
+    # 3Q 2026: the non-controlling interests fell from 14,244,936 (2.459% of the total equity, 2Q 2026) to 8,667,593 (1.411%) during the
+    # quarter, while their share of the profit was a loss of only 71,996: the estimate 599,010,902 is 1.06% below the statements' 605,443,984
+    (2026, 3): 0.011,
+}
+
+
 @pytestmark_saved
 def test_every_saved_deck_parses_and_is_close_to_its_statements():
     """The decks of 2018 on, parsed as the provider gives them (with the statements of the earlier quarters, see earlier_statements), against the
     exact figures of their quarter where those are saved: revenue and net profit are rounded to KRW 0.01 or 0.1 trillion (at most 0.7% here), EPS
-    is exact, equity an estimate (at most 0.3%). The 2018 decks give no attributable net profit and no EPS: their estimates are within 2.1% (a
-    single quarter; the full year 2018 within 0.4%), their EPS compared on the share basis of the statements (the split of May 2018)."""
+    is exact. The decks give the total equity only, which equals the statements' total equity to the deck's precision (KRW 0.1 billion); the
+    owners' equity is estimated from it (within 0.5%, except the quarters of KNOWN_EQUITY_ESTIMATE_DEVIATIONS) and always noted as an estimate.
+    The 2018 decks give no attributable net profit and no EPS: their estimates are within 2.1% (a single quarter; the full year 2018 within 0.4%),
+    their EPS compared on the share basis of the statements (the split of May 2018)."""
     from valuation_monitor.providers.samsung import earlier_statements
+
+    def total_equity(bs: bytes) -> float:
+        return kifrs.pair(kifrs.TOTAL_EQUITY_RE, kifrs.read_text(bs), "Total equity")[0]
 
     index = saved_index()
     statements = {(e["year"], e["quarter"]): e for e in index if e["kind"] == "statements"}
@@ -137,19 +151,24 @@ def test_every_saved_deck_parses_and_is_close_to_its_statements():
                              earlier_statements(FOLDER, y, q, statements))
         assert d.period == pd.Period(year=y, quarter=q, freq="Q") and d.quarterly == (q != 4)
         assert {"revenue", "profit", "eps", "equity"} <= d.values.keys()
-        assert bool(d.notes) == (y == 2018) and all(n == kifrs.ESTIMATE_NOTE for n in (d.notes or {}).values())
+        assert d.notes["equity"] == kifrs.EQUITY_ESTIMATE_NOTE
+        assert ("profit" in d.notes) == (y == 2018) and all(d.notes[k] == kifrs.ESTIMATE_NOTE for k in d.notes.keys() - {"equity"})
         if (y, q) not in statements:
             continue
         x = parsed(y, q)
-        if d.notes:  # the estimate: this period only
+        deck_total = kifrs.deck_equity(kifrs.balance_page(kifrs.deck_pages((FOLDER / e["files"]["deck"]).read_bytes())), y, q,
+                                       total_equity((FOLDER / prev["files"]["bs"]).read_bytes()))
+        assert abs(deck_total - total_equity((FOLDER / statements[(y, q)]["files"]["bs"]).read_bytes())) <= 100, (y, q)  # KRW 0.1 billion
+        equity_limit = KNOWN_EQUITY_ESTIMATE_DEVIATIONS.get((y, q), 0.005)
+        if "profit" in d.notes:  # the estimate: this period only
             estimated.append((y, q))
             assert abs(d.values["profit"][0] / x.values["profit"][0] - 1) <= (0.004 if q == 4 else 0.021), (y, q)
             exact_shares = x.values["profit"][0] / x.values["eps"][0]
             assert abs(d.values["eps"][0] * d.values["wa_shares"][0] / exact_shares / x.values["eps"][0] - 1) <= 0.021, (y, q)
-            assert abs(d.values["revenue"][0] / x.values["revenue"][0] - 1) <= 0.001 and abs(d.values["equity"][0] / x.values["equity"][0] - 1) <= 0.005, (y, q)
+            assert abs(d.values["revenue"][0] / x.values["revenue"][0] - 1) <= 0.001 and abs(d.values["equity"][0] / x.values["equity"][0] - 1) <= equity_limit, (y, q)
             continue
         for key, values in d.values.items():
-            limit = {"revenue": 0.001, "profit": 0.01, "eps": 0, "equity": 0.005}[key]
+            limit = {"revenue": 0.001, "profit": 0.01, "eps": 0, "equity": equity_limit}[key]
             for a, b in zip(values, x.values[key]):  # this period and the same period last year
                 assert abs(a / b - 1) <= limit, (y, q, key, a, b)
     assert estimated in ([], [(2018, 1), (2018, 2), (2018, 3), (2018, 4)])
@@ -262,7 +281,7 @@ def test_deck_layouts_since_2018(deck_texts, quarter, values):
     assert {k: v for k, v in p.values.items() if k != "equity"}.keys() == values.keys()
     for key, expected in values.items():
         assert p.values[key] == pytest.approx(expected, rel=1e-4)
-    assert (p.notes or {}) == ({"profit": kifrs.ESTIMATE_NOTE, "eps": kifrs.ESTIMATE_NOTE} if quarter == "4Q 2018" else {})
+    assert p.notes == {"equity": kifrs.EQUITY_ESTIMATE_NOTE, **({"profit": kifrs.ESTIMATE_NOTE, "eps": kifrs.ESTIMATE_NOTE} if quarter == "4Q 2018" else {})}
     assert p.values["equity"] == pytest.approx([equity * 0.97])  # total equity (KRW billions; 1Q 2023 without its decimal point) by the attributable ratio
 
 

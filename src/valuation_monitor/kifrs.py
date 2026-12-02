@@ -304,6 +304,9 @@ class MissingStatements(ValueError):
 
 MISSING_STATEMENTS = "the earnings call presentation has no attributable net profit, and the statements of"  # the start of its message
 ESTIMATE_NOTE = "estimate from the earnings presentation (total net profit x the previous quarter's owners' share; previous quarter's shares)"
+# The presentations give the total equity only (including non-controlling interests): the owners' equity of every presentation is estimated
+# with the owners' share of the previous quarter's statements (see parse_kifrs_deck)
+EQUITY_ESTIMATE_NOTE = "estimate from the earnings presentation (total equity x the previous quarter's owners' share)"
 TOTAL_PROFIT_RE = re.compile(rf"Profit for the (?:period|year) (?P<a>{AMT}) (?P<b>{AMT})")
 
 
@@ -377,7 +380,8 @@ def parse_kifrs_deck(title: str, deck: bytes, previous_bs: bytes, statements: di
     the owners of the parent and no EPS: they are estimated from the statements of the earlier quarters (`statements`: {(year, quarter): (soi, note)},
     see estimate_from_net_profit), noted with each figure. The equity in the presentation includes non-controlling
     interests; equity attributable to the parent is estimated with the "attributable / total" ratio of the previous quarter's statements
-    (non-controlling interests are only 2-3%, so it changes little).
+    (EQUITY_ESTIMATE_NOTE; non-controlling interests are 1-3%, so it usually changes little: within 0.3% from 2018 to 2026Q2, but 1.1% in 3Q 2026,
+    when the non-controlling interests fell from 2.5% to 1.4% of the total equity during the quarter).
     Q4 is handled like the annual report as full-year cumulative figures (this year, last year), and the single quarter is obtained by the program as full year minus the first three quarters,
     so the Q4 TTM EPS equals the full-year EPS of the annual report and the numbers do not jump once the statements are out.
     """
@@ -406,9 +410,10 @@ def parse_kifrs_deck(title: str, deck: bytes, previous_bs: bytes, statements: di
         figures = {(y, q): statement_figures(f"{q}Q {y}", soi, note) for (y, q), (soi, note) in (statements or {}).items()}
         values.update(estimate_from_net_profit(year, quarter, pick(columns, rows["net"], names[0], what=what)[0] * TRILLION, figures))
         notes = {"profit": ESTIMATE_NOTE, "eps": ESTIMATE_NOTE}
-    if "profit" in values and "eps" in values and not notes:  # (the deck's own figures; an estimate's shares are those of the previous statements)
+    if "profit" in values and "eps" in values and "profit" not in notes:  # (the deck's own figures; an estimate's shares are those of the previous statements)
         for p, e in zip(values["profit"], values["eps"]):
             if not SHARES_RANGE[0] <= p * 1e6 / e <= SHARES_RANGE[1]:
                 raise ValueError(f"net profit / EPS in the earnings call presentation ({p * 1e6 / e:,.0f} shares) is not Samsung's share count (the layout may have changed)")
     values["equity"] = equity
+    notes["equity"] = EQUITY_ESTIMATE_NOTE
     return Parsed("KRW", values, pd.Period(year=year, quarter=quarter, freq="Q"), quarterly=quarter != 4, notes=notes)

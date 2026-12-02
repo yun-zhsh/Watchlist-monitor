@@ -104,8 +104,17 @@ jobs:
       - name: Install
         run: pip install -e .
 
+      # Exit code 3: exported, but the data of a stock failed to load (its page shows the error): published, then the run fails at the end
       - name: Export the site from the saved data
-        run: valuation-monitor-export --offline --out _site --base-path "/${{ github.event.repository.name }}"
+        id: export
+        run: |
+          status=0
+          valuation-monitor-export --offline --out _site --base-path "/${{ github.event.repository.name }}" || status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "load_failed=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
 
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -113,3 +122,9 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Fail the run if a stock's data failed to load
+        if: steps.export.outputs.load_failed == 'true'
+        run: |
+          echo "::error::The data of a stock failed to load (see the ERROR lines of the export step). The site was published anyway; that stock's page shows the error."
+          exit 1

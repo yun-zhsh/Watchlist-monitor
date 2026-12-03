@@ -101,6 +101,9 @@ the rule says (usually README's ["What it tracks"](../README.md#what-it-tracks) 
 - **Saved originals.** Keep only the pages a PDF needs (or excerpts and extracts, as for Advantech, Infosys and TOTVS). Budget about
   5 to 75 MB per company checked out; keep `data/valuation.db` under 50 MB (the scheduled workflow fails above it) and follow the
   thresholds in [docs/database-growth.md](database-growth.md).
+- **Files supplied by hand.** When the program cannot download a document (a website that refuses it), keep the excerpt in the
+  package as above, and keep the whole files the maintainer supplied unchanged on an archive branch that is never merged (for TCS,
+  `claude/archive-tcs-ir-originals`), named in the README, so that more pages never need a second download.
 
 ## 3. Verification before a merge
 
